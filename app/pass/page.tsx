@@ -30,6 +30,7 @@ import Link from "next/link";
 import UpiGateway from "@/components/UpiGateway";
 import NcmcCardModal from "@/components/NcmcCardModal";
 import NcmcTopUpModal from "@/components/NcmcTopUpModal";
+import ProtectedContentShield from "@/components/ProtectedContentShield";
 
 import { useAppStore, UserPass } from "@/lib/store";
 import { getCityData } from "@/lib/cityData";
@@ -80,7 +81,6 @@ export default function PassScreen() {
 
   // Hologram tilt coordinates
   const [tilt, setTilt] = useState({ x: 50, y: 50 });
-  const [isSecureBlocked, setIsSecureBlocked] = useState(false);
   const [deviceFingerprint, setDeviceFingerprint] = useState("BV-BINDING-PENDING");
 
   const effectivePassCatalog = useMemo(() => {
@@ -223,28 +223,8 @@ export default function PassScreen() {
     };
   }, [userName, isOnline, mounted, deviceFingerprint, cityData]);
 
-  // Anti-Screenshot & Screen Recording Armor (FLAG_SECURE Simulation)
+  // Gyroscope tracking for Kinetic Hologram (Capture protection handled globally & by ProtectedContentShield)
   useEffect(() => {
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === "hidden") setIsSecureBlocked(true);
-      else setIsSecureBlocked(false);
-    };
-    const handleBlur = () => setIsSecureBlocked(true);
-    const handleFocus = () => setIsSecureBlocked(false);
-
-    // Catch standard screenshot keys
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (
-        e.key === "PrintScreen" ||
-        (e.metaKey && e.shiftKey && (e.key === "s" || e.key === "S")) ||
-        (e.ctrlKey && e.key === "p")
-      ) {
-        setIsSecureBlocked(true);
-        setTimeout(() => setIsSecureBlocked(false), 3000);
-      }
-    };
-
-    // Gyroscope tracking for Kinetic Hologram
     const handleOrientation = (event: DeviceOrientationEvent) => {
       let x = event.gamma ? (event.gamma + 90) / 1.8 : 50;
       let y = event.beta ? (event.beta + 180) / 3.6 : 50;
@@ -253,24 +233,12 @@ export default function PassScreen() {
       setTilt({ x, y });
     };
 
-    if (typeof window !== "undefined") {
-      document.addEventListener("visibilitychange", handleVisibilityChange);
-      window.addEventListener("blur", handleBlur);
-      window.addEventListener("focus", handleFocus);
-      window.addEventListener("keydown", handleKeyDown);
-
-      // Request device orientation if available
-      if (window.DeviceOrientationEvent) {
-        window.addEventListener("deviceorientation", handleOrientation);
-      }
+    if (typeof window !== "undefined" && window.DeviceOrientationEvent) {
+      window.addEventListener("deviceorientation", handleOrientation);
     }
 
     return () => {
       if (typeof window !== "undefined") {
-        document.removeEventListener("visibilitychange", handleVisibilityChange);
-        window.removeEventListener("blur", handleBlur);
-        window.removeEventListener("focus", handleFocus);
-        window.removeEventListener("keydown", handleKeyDown);
         window.removeEventListener("deviceorientation", handleOrientation);
       }
     };
@@ -458,37 +426,36 @@ export default function PassScreen() {
 
                 {/* Selected Active Pass Card */}
                 {currentDisplayPass.boundDeviceId === deviceFingerprint ? (
-                  <div
-                    onMouseMove={handleMouseMove}
-                    className="relative rounded-3xl overflow-hidden shadow-2xl border border-teal-500/30 dark:border-teal-500/40 bg-white dark:bg-slate-900 p-6 flex flex-col items-center justify-center"
+                  <ProtectedContentShield
+                    label="Live Smart Pass"
+                    watermarkId={deviceFingerprint.split("-").pop() || "PASS"}
+                    strict
+                    className="rounded-3xl"
                   >
-                    {/* Gyroscope Shimmer Hologram */}
                     <div
-                      className="absolute inset-0 pointer-events-none z-0 opacity-50 mix-blend-color-dodge transition-transform duration-75 ease-out"
-                      style={{
-                        background: `radial-gradient(circle at ${tilt.x}% ${tilt.y}%, rgba(20,184,166,0.6) 0%, rgba(59,130,246,0.3) 40%, transparent 80%)`,
-                      }}
-                    />
-                    <div className="absolute inset-0 pointer-events-none z-0 opacity-[0.04] dark:opacity-[0.1] flex items-center justify-center overflow-hidden">
-                      <p
-                        className="text-slate-900 dark:text-white font-black text-6xl uppercase tracking-widest whitespace-nowrap transition-transform duration-75"
+                      onMouseMove={handleMouseMove}
+                      className="relative rounded-3xl overflow-hidden shadow-2xl border border-teal-500/30 dark:border-teal-500/40 bg-white dark:bg-slate-900 p-6 flex flex-col items-center justify-center"
+                    >
+                      {/* Gyroscope Shimmer Hologram */}
+                      <div
+                        className="absolute inset-0 pointer-events-none z-0 opacity-50 mix-blend-color-dodge transition-transform duration-75 ease-out"
                         style={{
-                          transform: `translate(${(tilt.x - 50) * -1.5}px, ${
-                            (tilt.y - 50) * -1.5
-                          }px) rotate(-30deg)`,
+                          background: `radial-gradient(circle at ${tilt.x}% ${tilt.y}%, rgba(20,184,166,0.6) 0%, rgba(59,130,246,0.3) 40%, transparent 80%)`,
                         }}
-                      >
-                        BHARAT VISION • LIVE PASS •
-                      </p>
-                    </div>
-
-                    {isSecureBlocked ? (
-                      <div className="absolute inset-0 z-50 bg-black flex flex-col items-center justify-center text-center p-6">
-                        <ShieldCheck size={48} className="text-red-500 mb-4" />
-                        <h2 className="text-xl font-bold text-white mb-2">FLAG_SECURE ENFORCED</h2>
-                        <p className="text-xs text-gray-400">OS-Level Screenshot & Screen Recording Blocked.</p>
+                      />
+                      <div className="absolute inset-0 pointer-events-none z-0 opacity-[0.04] dark:opacity-[0.1] flex items-center justify-center overflow-hidden">
+                        <p
+                          className="text-slate-900 dark:text-white font-black text-6xl uppercase tracking-widest whitespace-nowrap transition-transform duration-75"
+                          style={{
+                            transform: `translate(${(tilt.x - 50) * -1.5}px, ${
+                              (tilt.y - 50) * -1.5
+                            }px) rotate(-30deg)`,
+                          }}
+                        >
+                          BHARAT VISION • LIVE PASS •
+                        </p>
                       </div>
-                    ) : (
+
                       <div className="relative z-10 flex flex-col items-center w-full">
                         <h2 className="text-xl font-bold text-slate-900 dark:text-white mb-2 text-center drop-shadow-sm">
                           {currentDisplayPass.name}
@@ -512,8 +479,8 @@ export default function PassScreen() {
                           </p>
                         </div>
                       </div>
-                    )}
-                  </div>
+                    </div>
+                  </ProtectedContentShield>
                 ) : (
                   <div className="relative rounded-3xl overflow-hidden shadow-xl border border-rose-500/50 bg-rose-50 dark:bg-rose-950/30 p-6 flex flex-col items-center justify-center text-center">
                     <div className="bg-rose-100 dark:bg-rose-900/50 p-4 rounded-full mb-4 shadow-inner">
@@ -615,11 +582,17 @@ export default function PassScreen() {
           ) : (
             /* Linked Physical NCMC RuPay Card Visualizer (Dark credit card graphic) */
             <div className="flex flex-col gap-3">
-              <motion.div
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                className="bg-gradient-to-br from-indigo-950 via-slate-900 to-indigo-900 text-white p-6 rounded-3xl shadow-2xl border border-indigo-500/40 relative overflow-hidden"
+              <ProtectedContentShield
+                label="RuPay NCMC Card"
+                watermarkId={ncmcCard.cardNumber.slice(-4) || "NCMC"}
+                strict
+                className="rounded-3xl"
               >
+                <motion.div
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  className="bg-gradient-to-br from-indigo-950 via-slate-900 to-indigo-900 text-white p-6 rounded-3xl shadow-2xl border border-indigo-500/40 relative overflow-hidden"
+                >
                 <div className="absolute -right-10 -bottom-10 w-44 h-44 bg-indigo-500/15 rounded-full blur-2xl pointer-events-none"></div>
 
                 {/* Card Top: Bank & NFC Standard */}
@@ -699,6 +672,7 @@ export default function PassScreen() {
                   </div>
                 </div>
               </motion.div>
+              </ProtectedContentShield>
 
               {/* Physical Card Action Buttons */}
               <div className="grid grid-cols-3 gap-2">

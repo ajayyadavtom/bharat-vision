@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import QRCode from "react-qr-code";
 import { ShieldCheck, EyeOff, AlertOctagon, Wifi, WifiOff } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
+import ProtectedContentShield from "@/components/ProtectedContentShield";
 
 export default function LiveQrTicket({ route = "500D", userId = "AJAY_M_001" }) {
   const [timeLeft, setTimeLeft] = useState(30);
@@ -95,7 +96,13 @@ export default function LiveQrTicket({ route = "500D", userId = "AJAY_M_001" }) 
   if (!isClient) return null;
 
   return (
-    <div className="flex flex-col items-center relative">
+    <ProtectedContentShield
+      label={`Route ${route} Ticket`}
+      watermarkId={userId}
+      strict
+      className="rounded-2xl"
+    >
+    <div className="flex flex-col items-center relative p-2">
       <AnimatePresence>
         {!isScreenSecure && (
           <motion.div 
@@ -165,5 +172,6 @@ export default function LiveQrTicket({ route = "500D", userId = "AJAY_M_001" }) 
         </span>
       </div>
     </div>
+    </ProtectedContentShield>
   );
 }

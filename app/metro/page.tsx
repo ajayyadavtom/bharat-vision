@@ -31,6 +31,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { useAppStore, TransitTicketRecord } from "@/lib/store";
 import metroData from "@/data/namma_metro.json";
 import { calculateMetroTrip, MetroStationNode } from "@/lib/metroRouter";
+import ProtectedContentShield from "@/components/ProtectedContentShield";
 
 // Dynamic import of Leaflet Metro Map (Client-side only)
 const MetroMap = dynamic(() => import("@/components/MetroMap"), { 
@@ -964,6 +965,12 @@ export default function MetroScreen() {
                 const isValidated = curToken.status === "Validated";
 
                 return (
+                  <ProtectedContentShield
+                    label="Metro QR Token"
+                    watermarkId={curToken.id.slice(-6)}
+                    strict
+                    className="w-full rounded-2xl"
+                  >
                   <div className="w-full flex flex-col items-center bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 shadow-xs">
                     <div className="w-full flex items-center justify-between mb-3 text-xs">
                       <span className="font-bold text-slate-500 dark:text-slate-400">
@@ -1016,6 +1023,7 @@ export default function MetroScreen() {
                       </div>
                     )}
                   </div>
+                  </ProtectedContentShield>
                 );
               })()}
             </div>

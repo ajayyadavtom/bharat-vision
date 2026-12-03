@@ -7,6 +7,7 @@ import Link from "next/link";
 
 // ABSOLUTE ALIAS PATHS
 import { useAppStore } from "@/lib/store";
+import ProtectedContentShield from "@/components/ProtectedContentShield";
 
 export default function UltraLiteModeScreen() {
   const { userName } = useAppStore();
@@ -72,6 +73,7 @@ export default function UltraLiteModeScreen() {
       </div>
 
       {/* Static Offline QR Ticket (Core Utility) */}
+      <ProtectedContentShield label="Offline Transit Pass" watermarkId="LITE-QR" strict>
       <div className="bg-white text-black p-6 flex flex-col items-center justify-center border-4 border-gray-300 mt-2">
         <div className="flex items-center gap-2 mb-4 w-full justify-center border-b-2 border-black pb-2">
           <Zap size={20} />
@@ -93,6 +95,7 @@ export default function UltraLiteModeScreen() {
           <span>{time.toLocaleTimeString('en-IN', { hour12: false })}</span>
         </div>
       </div>
+      </ProtectedContentShield>
 
       {/* High-Contrast SOS Button */}
       <button 

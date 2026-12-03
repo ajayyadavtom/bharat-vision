@@ -23,6 +23,7 @@ import { useAppStore } from "@/lib/store";
 import NcmcCardModal from "@/components/NcmcCardModal";
 import NcmcTopUpModal from "@/components/NcmcTopUpModal";
 import UpiGateway from "@/components/UpiGateway";
+import ProtectedContentShield from "@/components/ProtectedContentShield";
 
 export default function NcmcPage() {
   const { ncmcCard, setNcmcCard, topUpNcmcCard, userName } = useAppStore();
@@ -127,10 +128,16 @@ export default function NcmcPage() {
       </div>
 
       {/* Virtual NCMC Card Visualizer (Dark credit card graphic) */}
+      <ProtectedContentShield
+        label="RuPay NCMC Card"
+        watermarkId={ncmcCard.cardNumber?.slice(-4) || "NCMC"}
+        strict
+        className="rounded-3xl mb-6"
+      >
       <motion.div
         initial={{ opacity: 0, y: 15 }}
         animate={{ opacity: 1, y: 0 }}
-        className="bg-gradient-to-br from-indigo-950 via-slate-900 to-indigo-900 p-6 rounded-3xl shadow-2xl border border-indigo-500/30 text-white mb-6 relative overflow-hidden"
+        className="bg-gradient-to-br from-indigo-950 via-slate-900 to-indigo-900 p-6 rounded-3xl shadow-2xl border border-indigo-500/30 text-white relative overflow-hidden"
       >
         <div className="absolute -right-10 -bottom-10 w-40 h-40 bg-indigo-500/10 rounded-full blur-2xl pointer-events-none"></div>
 
@@ -184,6 +191,7 @@ export default function NcmcPage() {
           </div>
         </div>
       </motion.div>
+      </ProtectedContentShield>
 
       {/* Card Action Buttons: Enter Details & Top Up */}
       <div className="grid grid-cols-2 gap-3 mb-4">

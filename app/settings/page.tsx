@@ -30,7 +30,11 @@ import {
   Info,
   Send,
   Tag,
-  Trash2
+  Trash2,
+  Lock,
+  EyeOff,
+  ShieldCheck,
+  MonitorOff
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { useAppStore, persistCustomAvatar } from "@/lib/store";
@@ -53,6 +57,13 @@ export default function SettingsScreen() {
     setPrivacyLiveLocation, 
     privacyCamera, 
     setPrivacyCamera,
+    privacyScreenGuard,
+    setPrivacyScreenGuard,
+    privacyStrictAppBlur,
+    setPrivacyStrictAppBlur,
+    securityBlockedAttempts,
+    securityEvents,
+    triggerSecurityShield,
     notificationSettings,
     setNotificationSettings,
     appLang, 
@@ -500,7 +511,7 @@ export default function SettingsScreen() {
                 </div>
                 <div className="text-left">
                   <p className="text-sm font-bold text-slate-900 dark:text-white">{t[lang as keyof typeof t].privacy}</p>
-                  <p className="text-xs text-slate-500">Location tracking, Waze telemetry</p>
+                  <p className="text-xs text-slate-500">Screen Capture Shield, Video Share Lock & Telemetry</p>
                 </div>
               </div>
               <ChevronRight size={18} className="text-slate-400" />
@@ -962,8 +973,99 @@ export default function SettingsScreen() {
                   <h3 className="text-xl font-black text-slate-900 dark:text-white mb-4 shrink-0">{t[lang as keyof typeof t].privacy}</h3>
                   <div className="space-y-4 overflow-y-auto no-scrollbar flex-1 pr-1 pb-6 overscroll-contain">
                     <div className="flex items-center gap-3 mb-2">
-                      <Shield size={24} className="text-indigo-500" />
+                      <Shield size={24} className="text-indigo-500 shrink-0" />
                       <p className="text-sm font-bold text-slate-900 dark:text-white">{t[lang as keyof typeof t].dataSecured}</p>
+                    </div>
+
+                    {/* Screen Capture, Recording & Video Share Guard */}
+                    <div className="bg-emerald-50/70 dark:bg-emerald-950/30 p-4 rounded-2xl border border-emerald-200 dark:border-emerald-800/60 space-y-3">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex items-start gap-2.5">
+                          <div className="p-2 bg-emerald-100 dark:bg-emerald-900/50 rounded-xl text-emerald-700 dark:text-emerald-400 shrink-0 mt-0.5">
+                            <MonitorOff size={18} />
+                          </div>
+                          <div>
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <p className="font-black text-sm text-slate-900 dark:text-white">
+                                Anti-Screenshot & Video Share Guard
+                              </p>
+                              <span className="text-[9px] font-black uppercase tracking-wider bg-emerald-600 text-white px-1.5 py-0.5 rounded">
+                                Active
+                              </span>
+                            </div>
+                            <p className="text-xs text-slate-600 dark:text-slate-300 mt-1 leading-snug">
+                              Blocks browser <code className="font-mono text-[10px]">getDisplayMedia</code> screen recording & live video sharing, Print/PDF export, screenshot hotkeys, and clipboard copying.
+                            </p>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setPrivacyScreenGuard(!privacyScreenGuard)}
+                          className={`w-11 h-6 rounded-full flex items-center p-1 transition-colors shrink-0 cursor-pointer ${
+                            privacyScreenGuard ? "bg-emerald-500 justify-end" : "bg-slate-300 dark:bg-slate-600 justify-start"
+                          }`}
+                          title="Toggle Anti-Screenshot & Video Share Guard"
+                        >
+                          <div className="w-4 h-4 bg-white rounded-full shadow-md"></div>
+                        </button>
+                      </div>
+
+                      {/* Strict App-Wide Blur on Inactive Window */}
+                      <div className="flex items-center justify-between gap-3 pt-3 border-t border-emerald-200/70 dark:border-emerald-800/40">
+                        <div className="flex items-start gap-2.5">
+                          <EyeOff size={16} className="text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+                          <div>
+                            <p className="font-bold text-xs text-slate-900 dark:text-white">
+                              Full-Screen Blackout on Focus Loss
+                            </p>
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
+                              Hides the entire app on tab switch, app-switcher preview, or external snipping overlay. QR Passes, NCMC cards & Student IDs always remain locked regardless.
+                            </p>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setPrivacyStrictAppBlur(!privacyStrictAppBlur)}
+                          className={`w-10 h-6 rounded-full flex items-center p-1 transition-colors shrink-0 cursor-pointer ${
+                            privacyStrictAppBlur ? "bg-emerald-500 justify-end" : "bg-slate-300 dark:bg-slate-600 justify-start"
+                          }`}
+                          title="Toggle Full-Screen Blackout on Focus Loss"
+                        >
+                          <div className="w-4 h-4 bg-white rounded-full shadow-md"></div>
+                        </button>
+                      </div>
+
+                      {/* Telemetry & Test Trigger */}
+                      <div className="pt-2 flex items-center justify-between gap-2 flex-wrap border-t border-emerald-200/70 dark:border-emerald-800/40">
+                        <span className="text-[11px] font-bold text-emerald-800 dark:text-emerald-300 flex items-center gap-1.5">
+                          <ShieldCheck size={14} />
+                          Blocked capture events: <strong className="font-mono">{securityBlockedAttempts}</strong>
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActiveModal(null);
+                            triggerSecurityShield("Manual security shield verification test.");
+                          }}
+                          className="text-[11px] font-black bg-slate-900 dark:bg-white text-white dark:text-slate-900 px-3 py-1.5 rounded-xl hover:opacity-90 active:scale-95 transition-all cursor-pointer flex items-center gap-1"
+                        >
+                          <Lock size={12} /> Test Security Shield
+                        </button>
+                      </div>
+
+                      {securityEvents && securityEvents.length > 0 && (
+                        <div className="bg-slate-950/90 text-slate-200 rounded-xl p-2.5 text-[10px] font-mono space-y-1 max-h-24 overflow-y-auto">
+                          {securityEvents.slice(0, 3).map((ev) => (
+                            <div key={ev.id} className="truncate text-amber-300">
+                              [{new Date(ev.timestamp).toLocaleTimeString("en-IN", { hour12: false })}] {ev.reason}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
+                      <p className="text-[10px] text-slate-500 dark:text-slate-400 leading-relaxed bg-white/70 dark:bg-slate-900/60 p-2.5 rounded-xl border border-slate-200/70 dark:border-slate-800">
+                        <strong>Web Security Boundary:</strong> Enforces <code className="font-mono">Permissions-Policy: display-capture=()</code>, <code className="font-mono">frame-ancestors &apos;none&apos;</code>, anti-print CSS, shortcut/capture locking, and kinetic forensic watermarks. Note that OS-level physical screenshot hardware keys require a native Android (<code className="font-mono">FLAG_SECURE</code>) or iOS wrapper because web browsers do not control OS kernel framebuffers.
+                      </p>
                     </div>
                     
                     <div className="flex items-center justify-between bg-slate-50 dark:bg-slate-800 p-4 rounded-xl border border-slate-200 dark:border-slate-700">

@@ -282,8 +282,18 @@ interface AppState {
   // Settings
   privacyLiveLocation: boolean;
   privacyCamera: boolean;
+  privacyScreenGuard: boolean;
+  privacyStrictAppBlur: boolean;
   notificationSettings: NotificationSettings;
   setNotificationSettings: (settings: Partial<NotificationSettings>) => void;
+
+  // Runtime Screen Capture & Anti-Sharing Security State
+  isSecurityShieldActive: boolean;
+  securityShieldReason: string | null;
+  securityBlockedAttempts: number;
+  securityEvents: { id: string; reason: string; timestamp: number }[];
+  triggerSecurityShield: (reason: string) => void;
+  clearSecurityShield: () => void;
   
   addMoney: (amount: number) => Promise<void>;
   deductBalance: (amount: number) => Promise<void>;
@@ -300,6 +310,8 @@ interface AppState {
   setProfilePictureUrl: (url: string | null, isCustom?: boolean) => Promise<void> | void;
   setPrivacyLiveLocation: (val: boolean) => void;
   setPrivacyCamera: (val: boolean) => void;
+  setPrivacyScreenGuard: (val: boolean) => void;
+  setPrivacyStrictAppBlur: (val: boolean) => void;
   activePass: UserPass | null;
   activePasses: UserPass[];
   setActivePass: (pass: UserPass | null) => void;
@@ -363,6 +375,38 @@ export const useAppStore = create<AppState>()(
       
       privacyLiveLocation: true,
       privacyCamera: true,
+      privacyScreenGuard: true,
+      privacyStrictAppBlur: true,
+      isSecurityShieldActive: false,
+      securityShieldReason: null,
+      securityBlockedAttempts: 0,
+      securityEvents: [],
+      triggerSecurityShield: (reason: string) => {
+        set((state) => {
+          const eventEntry = {
+            id: `SEC-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            reason,
+            timestamp: Date.now(),
+          };
+          const prevEvents = state.securityEvents || [];
+          const shouldIncrement =
+            !state.isSecurityShieldActive || state.securityShieldReason !== reason;
+          return {
+            isSecurityShieldActive: true,
+            securityShieldReason: reason,
+            securityBlockedAttempts: shouldIncrement
+              ? (state.securityBlockedAttempts || 0) + 1
+              : state.securityBlockedAttempts || 0,
+            securityEvents: [eventEntry, ...prevEvents].slice(0, 15),
+          };
+        });
+      },
+      clearSecurityShield: () => {
+        set({
+          isSecurityShieldActive: false,
+          securityShieldReason: null,
+        });
+      },
       userLocation: null,
       setUserLocation: (loc) => set({ userLocation: loc }),
       notificationSettings: {
@@ -747,6 +791,14 @@ export const useAppStore = create<AppState>()(
         set({ privacyCamera: val });
       },
 
+      setPrivacyScreenGuard: (val: boolean) => {
+        set({ privacyScreenGuard: val });
+      },
+
+      setPrivacyStrictAppBlur: (val: boolean) => {
+        set({ privacyStrictAppBlur: val });
+      },
+
       // 1. SYNCED WALLET: Updates local state and instantly pushes to Supabase PostgreSQL
       addMoney: async (amount: number) => {
         set((state) => ({ walletBalance: state.walletBalance + amount }));
@@ -993,6 +1045,8 @@ export const useAppStore = create<AppState>()(
         isCustomAvatar: state.isCustomAvatar,
         privacyLiveLocation: state.privacyLiveLocation,
         privacyCamera: state.privacyCamera,
+        privacyScreenGuard: state.privacyScreenGuard,
+        privacyStrictAppBlur: state.privacyStrictAppBlur,
         currentCity: state.currentCity,
         userLocation: state.userLocation,
         karmaPoints: state.karmaPoints,

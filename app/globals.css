@@ -119,3 +119,54 @@ html, body {
   color: #94a3b8 !important;
 }
 
+/* Anti-Capture, Anti-Print & Forensic Watermark Protections */
+.bv-protected-surface {
+  -webkit-user-select: none !important;
+  -moz-user-select: none !important;
+  user-select: none !important;
+  -webkit-touch-callout: none !important;
+  -webkit-user-drag: none !important;
+}
+
+@keyframes bv-watermark-drift {
+  0% {
+    transform: translate3d(-6%, -6%, 0) rotate(-24deg);
+  }
+  50% {
+    transform: translate3d(6%, 6%, 0) rotate(-24deg);
+  }
+  100% {
+    transform: translate3d(-6%, -6%, 0) rotate(-24deg);
+  }
+}
+
+.bv-watermark-drift {
+  animation: bv-watermark-drift 9s ease-in-out infinite;
+}
+
+@media print {
+  html,
+  body,
+  main,
+  #__next {
+    display: none !important;
+    visibility: hidden !important;
+    opacity: 0 !important;
+  }
+
+  html::after {
+    content: "SECURITY LOCK: Printing, PDF export, and screen capture are disabled by Bharat Vision Security Policy.";
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 48px;
+    font-family: sans-serif;
+    font-size: 18px;
+    font-weight: 800;
+    color: #ef4444;
+    text-align: center;
+    visibility: visible !important;
+  }
+}
+
+
