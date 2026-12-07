@@ -410,7 +410,7 @@ export default function LoginScreen() {
   };
 
   return (
-    <div className="flex flex-col min-h-[100dvh] bg-slate-50 dark:bg-slate-950 px-6 py-8 lg:py-12 justify-center relative overflow-hidden transition-colors duration-200">
+    <div className="flex flex-col h-[100dvh] md:h-full overflow-y-auto no-scrollbar bg-slate-50 dark:bg-slate-950 px-6 py-8 lg:py-12 justify-start sm:justify-center relative transition-colors duration-200">
       <div className="absolute top-10 left-1/4 -translate-x-1/2 w-96 h-96 bg-emerald-500/10 dark:bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
       <div className="absolute bottom-10 right-1/4 w-96 h-96 bg-teal-500/10 dark:bg-purple-500/10 rounded-full blur-3xl pointer-events-none" />
 

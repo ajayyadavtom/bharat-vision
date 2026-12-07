@@ -2,16 +2,46 @@
 
 import { useEffect, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
-import { Zap } from "lucide-react";
+import { Zap, Loader2 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { supabase } from "@/lib/supabase";
 import { useAppStore, loadCustomAvatar } from "@/lib/store";
+
+const safeGetStorage = (storage: "session" | "local", key: string): string | null => {
+  if (typeof window === "undefined") return null;
+  try {
+    return storage === "session" ? window.sessionStorage.getItem(key) : window.localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+};
+
+const safeSetStorage = (storage: "session" | "local", key: string, value: string) => {
+  if (typeof window === "undefined") return;
+  try {
+    if (storage === "session") window.sessionStorage.setItem(key, value);
+    else window.localStorage.setItem(key, value);
+  } catch {
+    // Ignore storage quota or private-browsing SecurityError
+  }
+};
+
+const safeRemoveStorage = (storage: "session" | "local", key: string) => {
+  if (typeof window === "undefined") return;
+  try {
+    if (storage === "session") window.sessionStorage.removeItem(key);
+    else window.localStorage.removeItem(key);
+  } catch {
+    // Ignore
+  }
+};
 
 export default function AuthGuard({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   const [isAuthorized, setIsAuthorized] = useState(false);
   const [showSplash, setShowSplash] = useState(true);
+  const [redirectingToLogin, setRedirectingToLogin] = useState(false);
   const { setUserName, setProfilePictureUrl } = useAppStore();
 
   useEffect(() => {
@@ -19,32 +49,45 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
     if (pathname === "/login") {
       setIsAuthorized(true);
       setShowSplash(false);
+      setRedirectingToLogin(false);
       return;
     }
+
+    let isCancelled = false;
 
     const hydrateUserSession = (userObj: any, displayName: string) => {
       setUserName(displayName);
 
       // Check if user has an explicit custom avatar changed in the app
       const userKey = userObj.email || userObj.id || displayName;
-      const customAvatar = loadCustomAvatar(userKey) || 
-                           (userObj.user_metadata?.custom_avatar_url && !userObj.user_metadata.custom_avatar_url.startsWith('blob:') ? userObj.user_metadata.custom_avatar_url : null) ||
-                           loadCustomAvatar("last");
+      const customAvatar =
+        loadCustomAvatar(userKey) ||
+        (userObj.user_metadata?.custom_avatar_url &&
+        !userObj.user_metadata.custom_avatar_url.startsWith("blob:")
+          ? userObj.user_metadata.custom_avatar_url
+          : null) ||
+        loadCustomAvatar("last");
 
       if (customAvatar && !customAvatar.startsWith("blob:")) {
-        // User changed their avatar in the app -> PRESERVE IT! DO NOT OVERWRITE WITH GOOGLE DEFAULT!
         setProfilePictureUrl(customAvatar, true);
       } else {
-        // No custom avatar -> use Google OAuth provider avatar
         let avatar = userObj.user_metadata?.avatar_url || userObj.user_metadata?.picture;
         if (!avatar && Array.isArray(userObj.identities)) {
           for (const identity of userObj.identities) {
             const idData = identity.identity_data;
-            if (idData?.avatar_url && typeof idData.avatar_url === "string" && !idData.avatar_url.startsWith("blob:")) {
+            if (
+              idData?.avatar_url &&
+              typeof idData.avatar_url === "string" &&
+              !idData.avatar_url.startsWith("blob:")
+            ) {
               avatar = idData.avatar_url;
               break;
             }
-            if (idData?.picture && typeof idData.picture === "string" && !idData.picture.startsWith("blob:")) {
+            if (
+              idData?.picture &&
+              typeof idData.picture === "string" &&
+              !idData.picture.startsWith("blob:")
+            ) {
               avatar = idData.picture;
               break;
             }
@@ -53,155 +96,206 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
 
         if (avatar && !avatar.startsWith("blob:")) {
           setProfilePictureUrl(avatar, false);
-          if (typeof window !== "undefined") {
-            try {
-              const cache = JSON.parse(localStorage.getItem("bv_user_avatars") || "{}");
-              cache[userObj.id] = avatar;
-              if (userObj.email) cache[userObj.email] = avatar;
-              if (displayName) cache[displayName] = avatar;
-              cache["last"] = avatar;
-              localStorage.setItem("bv_user_avatars", JSON.stringify(cache));
-            } catch (e) {}
-          }
-        } else if (typeof window !== "undefined") {
           try {
-            const cache = JSON.parse(localStorage.getItem("bv_user_avatars") || "{}");
-            const cached = cache[userObj.id] || (userObj.email ? cache[userObj.email] : null) || cache[displayName] || cache["last"];
+            const cache = JSON.parse(safeGetStorage("local", "bv_user_avatars") || "{}");
+            cache[userObj.id] = avatar;
+            if (userObj.email) cache[userObj.email] = avatar;
+            if (displayName) cache[displayName] = avatar;
+            cache["last"] = avatar;
+            safeSetStorage("local", "bv_user_avatars", JSON.stringify(cache));
+          } catch {}
+        } else {
+          try {
+            const cache = JSON.parse(safeGetStorage("local", "bv_user_avatars") || "{}");
+            const cached =
+              cache[userObj.id] ||
+              (userObj.email ? cache[userObj.email] : null) ||
+              cache[displayName] ||
+              cache["last"];
             if (cached && !cached.startsWith("blob:")) {
               setProfilePictureUrl(cached, false);
             }
-          } catch (e) {}
+          } catch {}
         }
       }
 
       // Restore durable ride history if available and not explicitly cleared
-      if (typeof window !== "undefined") {
-        try {
-          const clearedMap = JSON.parse(localStorage.getItem("bv_history_cleared") || "{}");
-          const isCleared = clearedMap["all"] === true || 
-                            clearedMap[userObj.id] === true || 
-                            (userObj.email && clearedMap[userObj.email] === true) || 
-                            clearedMap[displayName] === true ||
-                            clearedMap["last"] === true;
-          if (isCleared) {
-            useAppStore.setState({ rideHistory: [] });
-          } else {
-            const hCache = JSON.parse(localStorage.getItem("bv_user_ride_history") || "{}");
-            const savedH = hCache[userObj.id] || (userObj.email ? hCache[userObj.email] : null) || hCache[displayName] || hCache["last"];
-            if (Array.isArray(savedH) && savedH.length > 0) {
-              useAppStore.setState({ rideHistory: savedH });
-            }
+      try {
+        const clearedMap = JSON.parse(safeGetStorage("local", "bv_history_cleared") || "{}");
+        const isCleared =
+          clearedMap["all"] === true ||
+          clearedMap[userObj.id] === true ||
+          (userObj.email && clearedMap[userObj.email] === true) ||
+          clearedMap[displayName] === true ||
+          clearedMap["last"] === true;
+        if (isCleared) {
+          useAppStore.setState({ rideHistory: [] });
+        } else {
+          const hCache = JSON.parse(safeGetStorage("local", "bv_user_ride_history") || "{}");
+          const savedH =
+            hCache[userObj.id] ||
+            (userObj.email ? hCache[userObj.email] : null) ||
+            hCache[displayName] ||
+            hCache["last"];
+          if (Array.isArray(savedH) && savedH.length > 0) {
+            useAppStore.setState({ rideHistory: savedH });
           }
-        } catch (e) {}
+        }
+      } catch {}
+    };
+
+    const getSessionWithTimeout = async (timeoutMs = 2500) => {
+      try {
+        return await Promise.race([
+          supabase.auth.getSession(),
+          new Promise<{ data: { session: null } }>((resolve) =>
+            setTimeout(() => resolve({ data: { session: null } }), timeoutMs)
+          ),
+        ]);
+      } catch {
+        return { data: { session: null } };
       }
     };
 
     const checkAuth = async () => {
-      // 1. Check if OAuth redirect tokens exist in URL hash or query params
-      if (typeof window !== "undefined") {
-        const hash = window.location.hash;
-        const search = window.location.search;
-        if (hash.includes("access_token") || search.includes("code") || hash.includes("refresh_token")) {
-          // Allow Supabase OAuth client to parse tokens without interrupting
-          for (let attempt = 0; attempt < 5; attempt++) {
-            try {
-              const { data } = await supabase.auth.getSession();
-              if (data.session?.user) {
-                sessionStorage.setItem("bv-auth", "true");
-                const userObj = data.session.user;
-                const displayName = userObj.user_metadata?.full_name || 
-                                    userObj.user_metadata?.name || 
-                                    (userObj.email ? userObj.email.split("@")[0] : "Commuter");
-                hydrateUserSession(userObj, displayName);
-                setIsAuthorized(true);
-                setShowSplash(false);
-                return;
-              }
-            } catch (e) {
-              console.warn("OAuth session parsing check:", e);
+      if (isCancelled) return;
+
+      // 1. Check fast local/session auth markers first so returning users never wait on network
+      const isSessionAuth =
+        safeGetStorage("session", "bv-auth") || safeGetStorage("session", "bv-guest");
+      if (isSessionAuth) {
+        if (!isCancelled) {
+          setIsAuthorized(true);
+        }
+        // Still hydrate Supabase profile silently if available
+        getSessionWithTimeout(2000).then(({ data }) => {
+          if (!isCancelled && data?.session?.user) {
+            const userObj = data.session.user;
+            const displayName =
+              userObj.user_metadata?.full_name ||
+              userObj.user_metadata?.name ||
+              (userObj.email ? userObj.email.split("@")[0] : "Commuter");
+            hydrateUserSession(userObj, displayName);
+          }
+        });
+        return;
+      }
+
+      // 2. Check persistent local storage from Zustand
+      try {
+        const localStore = safeGetStorage("local", "bharat-vision-storage");
+        if (localStore) {
+          const parsed = JSON.parse(localStore);
+          if (parsed?.state?.userName && parsed.state.userName !== "Guest") {
+            safeSetStorage("session", "bv-auth", "true");
+            if (!isCancelled) {
+              setIsAuthorized(true);
             }
-            await new Promise(r => setTimeout(r, 300));
+            return;
+          }
+        }
+      } catch {}
+
+      // 3. Check if OAuth redirect tokens exist in URL hash or query params
+      if (typeof window !== "undefined") {
+        const hash = window.location.hash || "";
+        const search = window.location.search || "";
+        if (
+          hash.includes("access_token") ||
+          search.includes("code") ||
+          hash.includes("refresh_token")
+        ) {
+          for (let attempt = 0; attempt < 4; attempt++) {
+            const { data } = await getSessionWithTimeout(2000);
+            if (isCancelled) return;
+            if (data?.session?.user) {
+              safeSetStorage("session", "bv-auth", "true");
+              const userObj = data.session.user;
+              const displayName =
+                userObj.user_metadata?.full_name ||
+                userObj.user_metadata?.name ||
+                (userObj.email ? userObj.email.split("@")[0] : "Commuter");
+              hydrateUserSession(userObj, displayName);
+              setIsAuthorized(true);
+              setShowSplash(false);
+              return;
+            }
+            await new Promise((r) => setTimeout(r, 250));
           }
         }
       }
 
-      // 2. Check active Supabase session
-      try {
-        const { data } = await supabase.auth.getSession();
-        if (data.session?.user) {
-          sessionStorage.setItem("bv-auth", "true");
-          const userObj = data.session.user;
-          const displayName = userObj.user_metadata?.full_name || 
-                              userObj.user_metadata?.name || 
-                              (userObj.email ? userObj.email.split("@")[0] : "Commuter");
-          hydrateUserSession(userObj, displayName);
-          setIsAuthorized(true);
-          setShowSplash(false);
-          return;
-        }
-      } catch (e) {
-        console.warn("Supabase getSession failed:", e);
-      }
+      // 4. Check active Supabase session with strict 2.5s timeout so offline/blocked networks never hang
+      const { data } = await getSessionWithTimeout(2500);
+      if (isCancelled) return;
 
-      // 3. Check sessionStorage authentication flags
-      const isSessionAuth = sessionStorage.getItem("bv-auth") || sessionStorage.getItem("bv-guest");
-      if (isSessionAuth) {
+      if (data?.session?.user) {
+        safeSetStorage("session", "bv-auth", "true");
+        const userObj = data.session.user;
+        const displayName =
+          userObj.user_metadata?.full_name ||
+          userObj.user_metadata?.name ||
+          (userObj.email ? userObj.email.split("@")[0] : "Commuter");
+        hydrateUserSession(userObj, displayName);
         setIsAuthorized(true);
         setShowSplash(false);
         return;
       }
 
-      // 4. Check persistent local storage from Zustand
-      try {
-        const localStore = localStorage.getItem("bharat-vision-storage");
-        if (localStore) {
-          const parsed = JSON.parse(localStore);
-          if (parsed?.state?.userName && parsed.state.userName !== "Guest") {
-            sessionStorage.setItem("bv-auth", "true");
-            setIsAuthorized(true);
-            setShowSplash(false);
-            return;
-          }
-        }
-      } catch (e) {
-        // ignore
-      }
-
-      // If not authenticated, redirect to /login
+      // 5. Not authenticated -> redirect cleanly to /login
+      setRedirectingToLogin(true);
       router.replace("/login");
+
+      // Hard navigation fail-safe if client-side router transition stalls (e.g., stale chunk)
+      setTimeout(() => {
+        if (!isCancelled && typeof window !== "undefined" && window.location.pathname !== "/login") {
+          window.location.replace("/login");
+        }
+      }, 1500);
     };
 
     // Real-time Supabase auth state change listener
-    const { data: authListener } = supabase.auth.onAuthStateChange((event, session) => {
-      if (session?.user) {
-        sessionStorage.setItem("bv-auth", "true");
-        const userObj = session.user;
-        const displayName = userObj.user_metadata?.full_name || 
-                            userObj.user_metadata?.name || 
-                            (userObj.email ? userObj.email.split("@")[0] : "Commuter");
-        hydrateUserSession(userObj, displayName);
-        setIsAuthorized(true);
-        setShowSplash(false);
-      } else if (event === "SIGNED_OUT") {
-        sessionStorage.removeItem("bv-auth");
-        sessionStorage.removeItem("bv-guest");
-        if (pathname !== "/login") {
-          setIsAuthorized(false);
-          router.replace("/login");
+    let authSubscription: { unsubscribe: () => void } | null = null;
+    try {
+      const { data: authListener } = supabase.auth.onAuthStateChange((event, session) => {
+        if (session?.user) {
+          safeSetStorage("session", "bv-auth", "true");
+          const userObj = session.user;
+          const displayName =
+            userObj.user_metadata?.full_name ||
+            userObj.user_metadata?.name ||
+            (userObj.email ? userObj.email.split("@")[0] : "Commuter");
+          hydrateUserSession(userObj, displayName);
+          setIsAuthorized(true);
+          setShowSplash(false);
+          setRedirectingToLogin(false);
+        } else if (event === "SIGNED_OUT") {
+          safeRemoveStorage("session", "bv-auth");
+          safeRemoveStorage("session", "bv-guest");
+          if (pathname !== "/login") {
+            setIsAuthorized(false);
+            setRedirectingToLogin(true);
+            router.replace("/login");
+          }
         }
-      }
-    });
+      });
+      authSubscription = authListener?.subscription || null;
+    } catch {}
 
-    const hasSeenSplash = sessionStorage.getItem("bv-splash-seen");
+    const hasSeenSplash = safeGetStorage("session", "bv-splash-seen");
     if (!hasSeenSplash && pathname === "/") {
+      // Run auth check immediately in parallel so there is ZERO blank gap when splash fades
+      checkAuth();
       const timer = setTimeout(() => {
-        sessionStorage.setItem("bv-splash-seen", "true");
-        setShowSplash(false);
-        checkAuth();
-      }, 1800);
+        safeSetStorage("session", "bv-splash-seen", "true");
+        if (!isCancelled) {
+          setShowSplash(false);
+        }
+      }, 1400);
       return () => {
+        isCancelled = true;
         clearTimeout(timer);
-        authListener?.subscription.unsubscribe();
+        authSubscription?.unsubscribe();
       };
     } else {
       setShowSplash(false);
@@ -209,7 +303,8 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
     }
 
     return () => {
-      authListener?.subscription.unsubscribe();
+      isCancelled = true;
+      authSubscription?.unsubscribe();
     };
   }, [pathname, router, setUserName, setProfilePictureUrl]);
 
@@ -219,7 +314,7 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
         <motion.div
           initial={{ opacity: 1 }}
           exit={{ opacity: 0, scale: 1.05, filter: "blur(10px)" }}
-          transition={{ duration: 0.5, ease: "easeInOut" }}
+          transition={{ duration: 0.4, ease: "easeInOut" }}
           className="fixed inset-0 z-[200] flex flex-col items-center justify-center bg-slate-50 dark:bg-slate-950 px-4"
         >
           <motion.div className="flex flex-col items-center text-center max-w-md">
@@ -238,9 +333,28 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
     );
   }
 
-  // Prevent flash of unauthorized content
+  // Visible branded loading / login redirect fallback — never render an empty white screen
   if (!isAuthorized && pathname !== "/login") {
-    return <div className="min-h-screen bg-slate-50 dark:bg-slate-950" />;
+    return (
+      <div className="min-h-screen w-full bg-slate-50 dark:bg-slate-950 flex flex-col items-center justify-center p-6 text-center">
+        <div className="w-16 h-16 bg-gradient-to-tr from-emerald-600 to-teal-500 rounded-2xl shadow-lg flex items-center justify-center mb-4">
+          <Zap size={32} className="text-white" fill="currentColor" />
+        </div>
+        <h2 className="text-xl font-black text-slate-900 dark:text-white tracking-tight mb-1">
+          BHARAT <span className="text-emerald-500">VISION</span>
+        </h2>
+        <div className="flex items-center gap-2 text-xs font-bold text-slate-500 dark:text-slate-400 mb-5">
+          <Loader2 size={14} className="animate-spin text-emerald-500" />
+          <span>{redirectingToLogin ? "Opening Commuter Portal..." : "Loading Transit Hub..."}</span>
+        </div>
+        <a
+          href="/login"
+          className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black shadow-md transition-colors"
+        >
+          Open Login & Guest Options
+        </a>
+      </div>
+    );
   }
 
   return <>{children}</>;

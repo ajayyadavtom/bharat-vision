@@ -11,14 +11,6 @@ const nextConfig = {
               "display-capture=(), picture-in-picture=(), screen-wake-lock=(), camera=(self), microphone=(self), geolocation=(self)",
           },
           {
-            key: "X-Frame-Options",
-            value: "DENY",
-          },
-          {
-            key: "Content-Security-Policy",
-            value: "frame-ancestors 'none';",
-          },
-          {
             key: "X-Content-Type-Options",
             value: "nosniff",
           },

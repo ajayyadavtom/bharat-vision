@@ -169,6 +169,7 @@ export default function ScreenPrivacyGuard() {
 
     // 4. Visibility, App Switcher & Focus Loss Protection
     const handleVisibilityChange = () => {
+      if (pathname === "/login") return;
       if (!privacyScreenGuard && !isSensitiveRoute) return;
       if (document.visibilityState === "hidden") {
         if (Date.now() < filePickerExemptUntilRef.current && !isSensitiveRoute) return;
@@ -181,12 +182,13 @@ export default function ScreenPrivacyGuard() {
     };
 
     const handlePageHide = () => {
+      if (pathname === "/login") return;
       if (!privacyScreenGuard && !isSensitiveRoute) return;
       triggerSecurityShield("Session backgrounded — screen redacted.");
     };
 
     const handleWindowBlur = () => {
-      if (!privacyScreenGuard) return;
+      if (pathname === "/login" || !privacyScreenGuard) return;
       if (Date.now() < filePickerExemptUntilRef.current && !isSensitiveRoute) return;
       if (privacyStrictAppBlur || isSensitiveRoute) {
         triggerSecurityShield(
@@ -333,6 +335,7 @@ export default function ScreenPrivacyGuard() {
       if (cooldownIntervalRef.current) clearInterval(cooldownIntervalRef.current);
     };
   }, [
+    pathname,
     privacyScreenGuard,
     privacyStrictAppBlur,
     isSensitiveRoute,
