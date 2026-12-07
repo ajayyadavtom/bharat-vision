@@ -203,10 +203,10 @@ export default function VisionHome() {
         variants={dashboardVariants}
         initial="hidden"
         animate="show"
-        className="flex flex-col lg:grid lg:grid-cols-12 h-[100dvh] lg:h-full overflow-y-auto lg:overflow-hidden no-scrollbar pb-[120px] lg:pb-0 bg-slate-50 dark:bg-slate-950 relative max-w-[1720px] mx-auto w-full lg:px-8 xl:px-12 lg:py-4 lg:gap-6"
+        className="flex flex-col lg:grid lg:grid-cols-12 h-full overflow-y-auto lg:overflow-hidden no-scrollbar pb-[120px] lg:pb-0 bg-slate-50 dark:bg-slate-950 relative max-w-[1720px] mx-auto w-full lg:px-8 xl:px-12 lg:py-4 lg:gap-6"
       >
         {/* LEFT COLUMN: Controls, Search, Transit Hub, Wallet & Climate Telemetry */}
-        <div className="order-1 lg:col-span-5 xl:col-span-5 flex flex-col lg:h-full lg:overflow-y-auto no-scrollbar gap-4 p-4 pt-8 lg:p-0 lg:pr-2">
+        <div className="order-1 lg:col-span-5 xl:col-span-5 flex flex-col lg:h-full lg:overflow-y-auto no-scrollbar gap-4 p-4 pt-8 lg:p-0 lg:pr-2 lg:pb-6 [&>*]:shrink-0">
           
           {/* User Greeting & Live Location Badge */}
           <motion.div variants={itemVariants} className="flex justify-between items-start pb-2 border-b border-slate-200/60 dark:border-slate-800/60">
@@ -308,20 +308,20 @@ export default function VisionHome() {
 
           {/* Where to? Google Map Navigation Search Bar */}
           <motion.div variants={itemVariants} className="relative group">
-            <Link href="/map" className="block">
-              <div className="absolute inset-y-0 left-4 flex items-center pointer-events-none">
-                <Search size={20} className="text-slate-400 group-hover:text-blue-500 transition-colors" />
-              </div>
-              <div className="w-full bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 rounded-2xl py-4 pl-12 pr-4 border border-slate-200 dark:border-slate-800 group-hover:border-blue-500 transition-all shadow-sm text-sm text-left font-bold flex items-center justify-between">
-                <span>Where to? (e.g., Silk Board to Majestic)</span>
-                <span className="text-[10px] uppercase font-black px-2.5 py-1 rounded-full bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-800 flex items-center gap-1 shadow-xs">
+            <Link href="/map" className="relative block">
+              <div className="w-full bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 rounded-2xl py-3.5 px-4 border border-slate-200 dark:border-slate-800 group-hover:border-blue-500 transition-all shadow-sm text-sm text-left font-bold flex items-center justify-between gap-2.5">
+                <div className="flex items-center gap-3 min-w-0">
+                  <Search size={18} className="text-slate-400 group-hover:text-blue-500 transition-colors shrink-0" />
+                  <span className="truncate">Where to? (e.g., Silk Board to Majestic)</span>
+                </div>
+                <span className="text-[10px] uppercase font-black px-2.5 py-1 rounded-full bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-800 flex items-center gap-1 shadow-xs shrink-0 whitespace-nowrap">
                   <Compass size={11} className="text-blue-500" />
                   Google Nav
                 </span>
               </div>
             </Link>
             {/* Quick Corridor Hubs */}
-            <div className="flex items-center gap-1.5 mt-2.5 overflow-x-auto no-scrollbar">
+            <div className="flex items-center flex-wrap gap-1.5 mt-2.5">
               <span className="text-[10px] uppercase font-bold text-slate-500 dark:text-slate-400 shrink-0">Popular:</span>
               {[
                 { label: "Silk Board ⇄ Hebbal", href: "/map" },
@@ -550,7 +550,7 @@ export default function VisionHome() {
             </div>
 
             {/* Live Interactive Mapbox Retina Container */}
-            <div className="flex-1 w-full min-h-[350px] rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 relative shadow-inner">
+            <div className="flex-1 w-full min-h-[260px] rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 relative shadow-inner">
               <LiveMap
                 busCode={desktopCorridor}
                 userLocation={userLocation?.coords}

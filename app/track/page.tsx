@@ -281,10 +281,10 @@ export default function TrackScreen() {
   ];
 
   return (
-    <div className="flex flex-col lg:grid lg:grid-cols-12 h-[100dvh] lg:h-full overflow-y-auto lg:overflow-hidden no-scrollbar pb-[120px] lg:pb-0 bg-slate-50 dark:bg-slate-950 relative max-w-[1720px] mx-auto w-full lg:px-8 xl:px-12 lg:py-4 lg:gap-6">
+    <div className="flex flex-col lg:grid lg:grid-cols-12 h-full overflow-y-auto lg:overflow-hidden no-scrollbar pb-[120px] lg:pb-0 bg-slate-50 dark:bg-slate-950 relative max-w-[1720px] mx-auto w-full lg:px-8 xl:px-12 lg:py-4 lg:gap-6">
       
       {/* LEFT COLUMN: Controls, Search, Stops Timeline & AI Modules */}
-      <div className="contents lg:flex lg:flex-col lg:col-span-5 xl:col-span-5 lg:h-full lg:overflow-y-auto no-scrollbar lg:gap-3.5 lg:pr-2">
+      <div className="contents lg:flex lg:flex-col lg:col-span-5 xl:col-span-5 lg:h-full lg:overflow-y-auto no-scrollbar lg:gap-3.5 lg:pr-2 lg:pb-6 lg:[&>*]:shrink-0">
         
         {/* Header */}
         <div className="order-1 lg:order-none shrink-0 p-4 pt-8 lg:p-0 bg-gradient-to-b from-white dark:from-slate-900 to-transparent lg:bg-transparent flex justify-between items-start">

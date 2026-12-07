@@ -420,10 +420,10 @@ export default function MetroScreen() {
   ];
 
   return (
-    <div className="flex flex-col lg:grid lg:grid-cols-12 min-h-screen lg:h-full overflow-y-auto lg:overflow-hidden no-scrollbar pb-[120px] lg:pb-0 bg-slate-50 dark:bg-surface-black relative max-w-[1720px] mx-auto w-full px-4 lg:px-8 xl:px-12 py-3 lg:py-4 gap-4 lg:gap-6 text-slate-900 dark:text-slate-100">
+    <div className="flex flex-col lg:grid lg:grid-cols-12 h-full overflow-y-auto lg:overflow-hidden no-scrollbar pb-[120px] lg:pb-0 bg-slate-50 dark:bg-surface-black relative max-w-[1720px] mx-auto w-full px-4 lg:px-8 xl:px-12 py-3 lg:py-4 gap-4 lg:gap-6 text-slate-900 dark:text-slate-100">
       
       {/* LEFT COLUMN: Controls, Line Filters, Journey Planner, Trip Details & Summary */}
-      <div className="flex flex-col lg:col-span-5 xl:col-span-5 lg:h-full lg:overflow-y-auto no-scrollbar gap-3.5 lg:pr-2">
+      <div className="flex flex-col lg:col-span-5 xl:col-span-5 lg:h-full lg:overflow-y-auto no-scrollbar gap-3.5 lg:pr-2 lg:pb-6 [&>*]:shrink-0">
 
         {/* Header & Live Wallet Display */}
         <div className="order-1 lg:order-none mb-2 p-4 pt-6 lg:p-0 flex justify-between items-start gap-2 shrink-0">

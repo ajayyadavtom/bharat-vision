@@ -198,7 +198,7 @@ export default function ProfileScreen() {
   };
 
   return (
-    <div className="flex flex-col h-[100dvh] lg:h-full overflow-y-auto no-scrollbar pb-[120px] lg:pb-8 bg-slate-50 dark:bg-slate-950 px-4 md:px-8 xl:px-12 pt-6 md:pt-6 relative transition-colors duration-200 max-w-[1720px] mx-auto w-full">
+    <div className="flex flex-col h-full overflow-y-auto no-scrollbar pb-[120px] lg:pb-8 bg-slate-50 dark:bg-slate-950 px-4 md:px-8 xl:px-12 pt-6 md:pt-6 relative transition-colors duration-200 max-w-[1720px] mx-auto w-full [&>*]:shrink-0">
       
       {/* Header with Quick Theme Toggle (Mobile-Only for duplicates) */}
       <div className="mb-5 flex items-center justify-between">
