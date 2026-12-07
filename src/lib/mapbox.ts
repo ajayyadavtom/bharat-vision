@@ -321,3 +321,83 @@ function createFallbackSteps(
     },
   ];
 }
+
+export interface PlaceSuggestion {
+  id: string;
+  name: string;
+  subtitle?: string;
+  lat: number;
+  lon: number;
+  source: "mapbox" | "nominatim" | "stop" | "hub";
+}
+
+/**
+ * Searches real places, landmarks, streets, and addresses using Mapbox Geocoding API
+ * with automatic OpenStreetMap Nominatim fallback when token is missing or offline.
+ */
+export async function searchMapPlaces(
+  query: string,
+  proximity: [number, number] = [12.9716, 77.5946], // [lat, lng]
+  limit: number = 5
+): Promise<PlaceSuggestion[]> {
+  const trimmed = query.trim();
+  if (trimmed.length < 2) return [];
+
+  // 1. Try Mapbox Places Geocoding API
+  if (MAPBOX_PUBLIC_TOKEN && MAPBOX_PUBLIC_TOKEN.trim() !== "") {
+    try {
+      const url = `https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(
+        trimmed
+      )}.json?proximity=${proximity[1]},${proximity[0]}&country=in&limit=${limit}&access_token=${MAPBOX_PUBLIC_TOKEN}`;
+      const res = await fetch(url);
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data.features) && data.features.length > 0) {
+          return data.features.map((feat: any) => {
+            const parts = (feat.place_name || feat.text || "").split(",");
+            return {
+              id: `mb-${feat.id}`,
+              name: feat.text || parts[0]?.trim() || trimmed,
+              subtitle: parts.slice(1, 3).join(",").trim() || "India",
+              lat: feat.center[1],
+              lon: feat.center[0],
+              source: "mapbox" as const,
+            };
+          });
+        }
+      }
+    } catch (err) {
+      console.warn("Mapbox geocoding failed, trying Nominatim:", err);
+    }
+  }
+
+  // 2. Fallback to OpenStreetMap Nominatim Search API (works without API key)
+  try {
+    const osmUrl = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(
+      trimmed
+    )}&countrycodes=in&viewbox=77.3,13.25,77.9,12.7&limit=${limit}`;
+    const res = await fetch(osmUrl, {
+      headers: { Accept: "application/json" },
+    });
+    if (res.ok) {
+      const items = await res.json();
+      if (Array.isArray(items)) {
+        return items.map((item: any, idx: number) => {
+          const parts = (item.display_name || "").split(",");
+          return {
+            id: `osm-${item.place_id || idx}`,
+            name: parts[0]?.trim() || trimmed,
+            subtitle: parts.slice(1, 3).join(",").trim(),
+            lat: parseFloat(item.lat),
+            lon: parseFloat(item.lon),
+            source: "nominatim" as const,
+          };
+        });
+      }
+    }
+  } catch (err) {
+    console.warn("Nominatim geocoding fallback failed:", err);
+  }
+
+  return [];
+}

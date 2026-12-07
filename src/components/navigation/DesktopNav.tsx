@@ -174,41 +174,43 @@ export default function DesktopNav() {
           </div>
 
           {/* Desktop Navigation Links */}
-          <nav className="flex items-center justify-center gap-1 lg:gap-1.5 xl:gap-2 flex-1 min-w-0 overflow-x-auto no-scrollbar py-1">
-            {navLinks.map((item) => {
-              const Icon = item.icon;
-              const isActive = pathname === item.href;
-              return (
-                <Link
-                  key={item.name}
-                  href={item.href}
-                  className={`flex items-center gap-1.5 px-2 xl:px-2.5 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap shrink-0 ${
-                    isActive
-                      ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 shadow-xs"
-                      : "text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white"
-                  }`}
-                >
-                  {item.isVanara ? (
-                    <img
-                      src="/vanara-logo.png"
-                      alt="Vanara AI"
-                      className={`w-4 h-4 object-contain dark:invert shrink-0 ${isActive ? "opacity-100" : "opacity-70"}`}
-                    />
-                  ) : (
-                    <Icon size={15} className="shrink-0" />
-                  )}
-                  <span>
-                    <span className="hidden 2xl:inline">{item.name}</span>
-                    <span className="inline 2xl:hidden">{item.shortName}</span>
-                  </span>
-                  {item.badge && (
-                    <span className="hidden 2xl:inline text-[9px] px-1.5 py-0.2 rounded-md bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 uppercase tracking-tighter font-black shrink-0">
-                      {item.badge}
+          <nav className="flex items-center gap-0.5 lg:gap-1 xl:gap-1.5 flex-1 min-w-0 overflow-x-auto no-scrollbar py-1">
+            <div className="flex items-center gap-0.5 lg:gap-1 xl:gap-1.5 mx-auto">
+              {navLinks.map((item) => {
+                const Icon = item.icon;
+                const isActive = pathname === item.href;
+                return (
+                  <Link
+                    key={item.name}
+                    href={item.href}
+                    className={`flex items-center gap-1 lg:gap-1.5 px-1.5 lg:px-2 xl:px-2.5 py-1.5 rounded-xl text-[11px] lg:text-xs font-bold transition-all whitespace-nowrap shrink-0 ${
+                      isActive
+                        ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 shadow-xs"
+                        : "text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white"
+                    }`}
+                  >
+                    {item.isVanara ? (
+                      <img
+                        src="/vanara-logo.png"
+                        alt="Vanara AI"
+                        className={`w-4 h-4 object-contain dark:invert shrink-0 ${isActive ? "opacity-100" : "opacity-70"}`}
+                      />
+                    ) : (
+                      <Icon size={14} className="shrink-0" />
+                    )}
+                    <span>
+                      <span className="hidden 2xl:inline">{item.name}</span>
+                      <span className="inline 2xl:hidden">{item.shortName}</span>
                     </span>
-                  )}
-                </Link>
-              );
-            })}
+                    {item.badge && (
+                      <span className="hidden 2xl:inline text-[9px] px-1.5 py-0.2 rounded-md bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 uppercase tracking-tighter font-black shrink-0">
+                        {item.badge}
+                      </span>
+                    )}
+                  </Link>
+                );
+              })}
+            </div>
           </nav>
 
           {/* Desktop User Telemetry & Actions */}

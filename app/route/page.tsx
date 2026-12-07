@@ -297,28 +297,29 @@ export default function RoutePlannerScreen() {
   };
 
   if (plannerTab === "google_nav") {
-    return (
-      <div className="relative w-full h-[100dvh] lg:h-full bg-[#09090b] flex flex-col">
-        {/* Floating Mode Switcher */}
-        <div className="absolute top-3 right-3 lg:top-6 lg:right-6 z-[650] flex items-center gap-1 bg-slate-900/90 backdrop-blur-md p-1 rounded-2xl border border-slate-700 shadow-2xl">
-          <button
-            type="button"
-            onClick={() => setPlannerTab("google_nav")}
-            className="px-3 py-1.5 rounded-xl text-xs font-black bg-blue-600 text-white shadow-md flex items-center gap-1.5 transition-all"
-          >
-            <Compass size={13} />
-            <span>Google Nav</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setPlannerTab("bus_planner")}
-            className="px-3 py-1.5 rounded-xl text-xs font-bold text-slate-300 hover:text-white hover:bg-slate-800 flex items-center gap-1.5 transition-all"
-          >
-            <Bus size={13} />
-            <span>Bus Planner</span>
-          </button>
-        </div>
+    const modeSwitcher = (
+      <div className="flex items-center gap-1 bg-slate-900/90 backdrop-blur-md p-1 rounded-2xl border border-slate-700 shadow-2xl">
+        <button
+          type="button"
+          onClick={() => setPlannerTab("google_nav")}
+          className="px-3 py-1.5 rounded-xl text-xs font-black bg-blue-600 text-white shadow-md flex items-center gap-1.5 transition-all cursor-pointer"
+        >
+          <Compass size={13} />
+          <span>Google Nav</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setPlannerTab("bus_planner")}
+          className="px-3 py-1.5 rounded-xl text-xs font-bold text-slate-300 hover:text-white hover:bg-slate-800 flex items-center gap-1.5 transition-all cursor-pointer"
+        >
+          <Bus size={13} />
+          <span>Bus Planner</span>
+        </button>
+      </div>
+    );
 
+    return (
+      <div className="relative w-full h-full bg-[#09090b] overflow-hidden flex flex-col">
         <GoogleNavSystem
           initialOrigin={
             userLoc ? { name: liveLocationAddress || "Your Location", coords: userLoc } : undefined
@@ -327,19 +328,20 @@ export default function RoutePlannerScreen() {
             destination ? { name: destination, coords: [12.9781, 77.5695] } : undefined
           }
           onBack={() => router.push("/")}
+          headerAction={modeSwitcher}
         />
       </div>
     );
   }
 
   return (
-    <div className="flex flex-col lg:grid lg:grid-cols-12 lg:gap-8 h-[100dvh] lg:h-full bg-slate-100 dark:bg-[#09090b] relative overflow-hidden text-slate-900 dark:text-slate-100 lg:max-w-[1720px] lg:mx-auto lg:w-full lg:px-10 xl:px-14 lg:py-4">
+    <div className="flex flex-col lg:grid lg:grid-cols-12 lg:gap-8 h-full bg-slate-100 dark:bg-[#09090b] relative overflow-hidden text-slate-900 dark:text-slate-100 lg:max-w-[1720px] lg:mx-auto lg:w-full lg:px-10 xl:px-14 lg:py-4">
       {/* Floating Mode Switcher */}
       <div className="absolute top-3 right-3 lg:top-6 lg:right-6 z-30 flex items-center gap-1 bg-slate-900/90 backdrop-blur-md p-1 rounded-2xl border border-slate-700 shadow-2xl">
         <button
           type="button"
           onClick={() => setPlannerTab("google_nav")}
-          className="px-3 py-1.5 rounded-xl text-xs font-bold text-slate-300 hover:text-white hover:bg-slate-800 flex items-center gap-1.5 transition-all"
+          className="px-3 py-1.5 rounded-xl text-xs font-bold text-slate-300 hover:text-white hover:bg-slate-800 flex items-center gap-1.5 transition-all cursor-pointer"
         >
           <Compass size={13} />
           <span>Google Nav</span>
@@ -347,7 +349,7 @@ export default function RoutePlannerScreen() {
         <button
           type="button"
           onClick={() => setPlannerTab("bus_planner")}
-          className="px-3 py-1.5 rounded-xl text-xs font-black bg-emerald-600 text-white shadow-md flex items-center gap-1.5 transition-all"
+          className="px-3 py-1.5 rounded-xl text-xs font-black bg-emerald-600 text-white shadow-md flex items-center gap-1.5 transition-all cursor-pointer"
         >
           <Bus size={13} />
           <span>Bus Planner</span>
