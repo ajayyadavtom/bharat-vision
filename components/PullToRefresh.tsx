@@ -22,6 +22,22 @@ export default function PullToRefresh({
   const startYRef = useRef<number | null>(null);
   const startXRef = useRef<number | null>(null);
   const isRefreshingRef = useRef(false);
+  const pullDistanceRef = useRef(0);
+  const pullStatusRef = useRef<"idle" | "pulling" | "ready" | "refreshing">("idle");
+  const isPullingRef = useRef(false);
+
+  const updatePullState = (
+    dist: number,
+    status: "idle" | "pulling" | "ready" | "refreshing",
+    pulling: boolean
+  ) => {
+    pullDistanceRef.current = dist;
+    pullStatusRef.current = status;
+    isPullingRef.current = pulling;
+    setPullDistance(dist);
+    setPullStatus(status);
+    setIsPulling(pulling);
+  };
 
   // Check if any scrollable container or the window is currently scrolled down (> 0)
   const isScrolledDown = (el: HTMLElement | null): boolean => {
@@ -136,6 +152,7 @@ export default function PullToRefresh({
 
       startYRef.current = e.touches[0].clientY;
       startXRef.current = e.touches[0].clientX;
+      isPullingRef.current = false;
       setIsPulling(false);
     };
 
@@ -149,23 +166,21 @@ export default function PullToRefresh({
       const deltaX = Math.abs(currentX - (startXRef.current || 0));
 
       // If moving up (scrolling down into page) and not already pulling down, cancel gesture
-      if (deltaY <= 0 && !isPulling) {
+      if (deltaY <= 0 && !isPullingRef.current) {
         startYRef.current = null;
         return;
       }
 
       // If user is swiping horizontally more than vertically, ignore
-      if (deltaX > Math.abs(deltaY) && !isPulling) {
+      if (deltaX > Math.abs(deltaY) && !isPullingRef.current) {
         startYRef.current = null;
         return;
       }
 
       // If the page is scrolled down at all, cancel pull-to-refresh
       if (isScrolledDown(target)) {
-        if (isPulling) {
-          setPullDistance(0);
-          setPullStatus("idle");
-          setIsPulling(false);
+        if (isPullingRef.current) {
+          updatePullState(0, "idle", false);
         }
         startYRef.current = null;
         return;
@@ -180,22 +195,17 @@ export default function PullToRefresh({
 
         // Apply progressive elastic damping
         const damped = Math.min(105, Math.pow(deltaY, 0.82) * 1.6);
-        setPullDistance(damped);
-        setIsPulling(true);
-
         if (damped >= threshold) {
-          if (pullStatus !== "ready") {
+          if (pullStatusRef.current !== "ready") {
             triggerHaptic(18);
-            setPullStatus("ready");
           }
+          updatePullState(damped, "ready", true);
         } else {
-          setPullStatus("pulling");
+          updatePullState(damped, "pulling", true);
         }
       } else {
-        if (isPulling) {
-          setPullDistance(0);
-          setPullStatus("idle");
-          setIsPulling(false);
+        if (isPullingRef.current) {
+          updatePullState(0, "idle", false);
         }
       }
     };
@@ -205,109 +215,26 @@ export default function PullToRefresh({
       startYRef.current = null;
       startXRef.current = null;
 
-      if (pullDistance >= threshold) {
+      if (pullDistanceRef.current >= threshold) {
         handleRefresh();
       } else {
-        setPullDistance(0);
-        setPullStatus("idle");
-        setIsPulling(false);
+        updatePullState(0, "idle", false);
       }
     };
 
-    // --- Mouse Drag Support for Desktop & Touchpad ---
-    const onMouseDown = (e: MouseEvent) => {
-      if (isRefreshingRef.current || e.button !== 0) return;
-      const target = e.target as HTMLElement;
-      if (isExcludedElement(target, true)) return;
-
-      if (isScrolledDown(target)) {
-        startYRef.current = null;
-        return;
-      }
-
-      startYRef.current = e.clientY;
-      startXRef.current = e.clientX;
-      setIsPulling(false);
-    };
-
-    const onMouseMove = (e: MouseEvent) => {
-      if (startYRef.current === null || isRefreshingRef.current) return;
-
-      const target = e.target as HTMLElement;
-      const currentY = e.clientY;
-      const currentX = e.clientX;
-      const deltaY = currentY - startYRef.current;
-      const deltaX = Math.abs(currentX - (startXRef.current || 0));
-
-      if (deltaY <= 0 && !isPulling) {
-        startYRef.current = null;
-        return;
-      }
-
-      if (deltaX > Math.abs(deltaY) && !isPulling) {
-        startYRef.current = null;
-        return;
-      }
-
-      if (isScrolledDown(target)) {
-        if (isPulling) {
-          setPullDistance(0);
-          setPullStatus("idle");
-          setIsPulling(false);
-        }
-        startYRef.current = null;
-        return;
-      }
-
-      if (deltaY > 6) {
-        const damped = Math.min(105, Math.pow(deltaY, 0.82) * 1.6);
-        setPullDistance(damped);
-        setIsPulling(true);
-
-        if (damped >= threshold) {
-          setPullStatus("ready");
-        } else {
-          setPullStatus("pulling");
-        }
-      }
-    };
-
-    const onMouseUp = () => {
-      if (startYRef.current === null || isRefreshingRef.current) return;
-      startYRef.current = null;
-      startXRef.current = null;
-
-      if (pullDistance >= threshold) {
-        handleRefresh();
-      } else {
-        setPullDistance(0);
-        setPullStatus("idle");
-        setIsPulling(false);
-      }
-    };
-
-    // Touch listeners
+    // Touch listeners (mobile-only so desktop mouse drag / text selection stays natural)
     container.addEventListener("touchstart", onTouchStart, { passive: true });
     window.addEventListener("touchmove", onTouchMove, { passive: false });
     window.addEventListener("touchend", onTouchEnd, { passive: true });
     window.addEventListener("touchcancel", onTouchEnd, { passive: true });
-
-    // Desktop mouse listeners
-    container.addEventListener("mousedown", onMouseDown);
-    window.addEventListener("mousemove", onMouseMove);
-    window.addEventListener("mouseup", onMouseUp);
 
     return () => {
       container.removeEventListener("touchstart", onTouchStart);
       window.removeEventListener("touchmove", onTouchMove);
       window.removeEventListener("touchend", onTouchEnd);
       window.removeEventListener("touchcancel", onTouchEnd);
-
-      container.removeEventListener("mousedown", onMouseDown);
-      window.removeEventListener("mousemove", onMouseMove);
-      window.removeEventListener("mouseup", onMouseUp);
     };
-  }, [threshold, pullDistance, pullStatus, isPulling, handleRefresh]);
+  }, [threshold, handleRefresh]);
 
   const rotationDeg = Math.min(180, (pullDistance / threshold) * 180);
 

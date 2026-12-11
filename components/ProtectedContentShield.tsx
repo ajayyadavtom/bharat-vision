@@ -46,7 +46,7 @@ export default function ProtectedContentShield({
     return () => clearInterval(timer);
   }, []);
 
-  // Local fail-safe listeners directly guarding sensitive card / QR DOM nodes
+  // Local fail-safe listeners only redact when the browser tab is actually hidden
   useEffect(() => {
     if (typeof window === "undefined" || !strict) return;
 
@@ -54,30 +54,15 @@ export default function ProtectedContentShield({
       if (document.visibilityState === "hidden") {
         setLocalRedacted(true);
         setLocalReason("App backgrounded — capture blocked.");
-      } else if (document.hasFocus()) {
+      } else {
         setLocalRedacted(false);
         setLocalReason(null);
       }
     };
 
-    const handleBlur = () => {
-      setLocalRedacted(true);
-      setLocalReason("Window inactive — screenshot & video sharing redacted.");
-    };
-
-    const handleFocus = () => {
-      setLocalRedacted(false);
-      setLocalReason(null);
-    };
-
     document.addEventListener("visibilitychange", handleVisibility);
-    window.addEventListener("blur", handleBlur);
-    window.addEventListener("focus", handleFocus);
-
     return () => {
       document.removeEventListener("visibilitychange", handleVisibility);
-      window.removeEventListener("blur", handleBlur);
-      window.removeEventListener("focus", handleFocus);
     };
   }, [strict]);
 

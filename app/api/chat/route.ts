@@ -1,8 +1,6 @@
 import { NextResponse } from "next/server";
-import { BMTC_FLEET_STATISTICS, getOfficialStopByName, getStopsForRoute } from "@/data/bmtcOfficialData";
+import { getOfficialStopByName } from "@/data/bmtcOfficialData";
 import { generateOfflineTransitReply } from "@/lib/offlineTransitEngine";
-
-const fallbackSarvam = "sk_g84ii3eq_aV7NXBdRdyBXHfVu4QlWoAJQ";
 
 export async function GET() {
   return NextResponse.json({
@@ -21,7 +19,7 @@ export async function POST(req: Request) {
     // ignore
   }
 
-  const apiKey = process.env.SARVAM_API_KEY || fallbackSarvam;
+  const apiKey = process.env.SARVAM_API_KEY || "";
   const geminiKey = process.env.GEMINI_API_KEY || "";
 
   const { message, imageBase64, cityId, appLang = "en", history } = parsedBody;

@@ -1103,8 +1103,8 @@ export default function LiveMap({
           isSettingLocation={isSettingLocation}
         />
 
-        {/* Mapbox 2x Retina Tile Layer */}
-        {!tileError ? (
+        {/* Mapbox 2x Retina Tile Layer (fallback directly to OSM when token is absent) */}
+        {!tileError && MAPBOX_PUBLIC_TOKEN ? (
           <TileLayer
             key={`mapbox-${activeStyle.styleId}`}
             attribution='&copy; <a href="https://www.mapbox.com/" target="_blank" rel="noreferrer">Mapbox</a> &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a>'

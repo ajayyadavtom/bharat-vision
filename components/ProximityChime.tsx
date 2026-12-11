@@ -168,12 +168,12 @@ export default function ProximityChime({
   const watchIdRef = useRef<number | null>(null);
   const alertTimerRef = useRef<NodeJS.Timeout | null>(null);
 
-  // Sync userLocation prop
+  // Sync userLocation prop updates cleanly
   useEffect(() => {
-    if (userLocation && !userCoords) {
+    if (userLocation) {
       setUserCoords({ lat: userLocation[0], lng: userLocation[1] });
     }
-  }, [userLocation, userCoords]);
+  }, [userLocation]);
 
   // Normalize incoming routeStops prop or fetch/fallback dynamically
   const resolveStops = useCallback(
@@ -183,7 +183,7 @@ export default function ProximityChime({
         return incomingStops.map((s, idx) => ({
           name: s.name,
           lat: s.lat,
-          lng: s.lng ?? s.lon ?? 12.9716,
+          lng: s.lng ?? s.lon ?? 77.5946,
           code: s.code || s.name.slice(0, 3).toUpperCase(),
           seq: s.seq ?? idx + 1,
         }));
@@ -205,7 +205,7 @@ export default function ProximityChime({
             return data.route.stops.map((s: any, idx: number) => ({
               name: s.name,
               lat: s.lat,
-              lng: s.lng ?? s.lon ?? 12.9716,
+              lng: s.lng ?? s.lon ?? 77.5946,
               code: s.name.slice(0, 3).toUpperCase(),
               seq: idx + 1,
             }));

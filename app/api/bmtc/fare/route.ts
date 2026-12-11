@@ -182,19 +182,42 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   try {
+    loadBmtcData();
     const body = await req.json();
     const route = body.route || body.routeNo || "500D";
     const from = body.from || body.source || "";
     const to = body.to || body.destination || "";
-    const cleanRoute = route.trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+    const cleanRoute = String(route).trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
 
-    const fareResult = calculateOfficialBmtcFare(cleanRoute);
+    const routeEntry = routesByCodeCache?.[cleanRoute]?.[0];
+    const stops = routeEntry?.stops || [];
+    let stageCount = 5;
+    let estimatedDistanceKm = 12;
+
+    if (stops.length > 0) {
+      if (from && to) {
+        const fromLower = String(from).toLowerCase();
+        const toLower = String(to).toLowerCase();
+        const fromIdx = stops.findIndex((s: any) => s.name.toLowerCase().includes(fromLower));
+        const toIdx = stops.findIndex((s: any) => s.name.toLowerCase().includes(toLower));
+        if (fromIdx !== -1 && toIdx !== -1) {
+          stageCount = Math.max(1, Math.abs(toIdx - fromIdx));
+          estimatedDistanceKm = stageCount * 1.8;
+        }
+      } else {
+        stageCount = Math.min(14, Math.max(2, Math.round(stops.length * 0.4)));
+        estimatedDistanceKm = stageCount * 2;
+      }
+    }
+
+    const fareResult = calculateOfficialBmtcFare(cleanRoute, stageCount, estimatedDistanceKm);
 
     return NextResponse.json({
       success: true,
       route: cleanRoute,
-      from: from || "Origin",
-      to: to || "Destination",
+      routeName: routeEntry?.full_name || `${cleanRoute} Corridor`,
+      from: from || routeEntry?.origin || "Origin",
+      to: to || routeEntry?.destination || "Destination",
       ...fareResult,
       source: "bmtc-stage-engine",
     });

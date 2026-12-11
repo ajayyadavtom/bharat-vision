@@ -28,6 +28,7 @@ import {
 } from "lucide-react";
 import QRCode from "react-qr-code";
 import { motion, AnimatePresence } from "framer-motion";
+import { notify } from "@/components/AppFeedback";
 import { useAppStore, TransitTicketRecord } from "@/lib/store";
 import metroData from "@/data/namma_metro.json";
 import { calculateMetroTrip, MetroStationNode } from "@/lib/metroRouter";
@@ -312,8 +313,8 @@ export default function MetroScreen() {
 
   const handleBuyToken = () => {
     if (walletBalance < totalFare) {
-      alert(
-        `Insufficient balance! Your wallet has ₹${walletBalance.toFixed(2)}, but the total fare for ${ticketQuantity} passenger${ticketQuantity > 1 ? "s" : ""} is ₹${totalFare} (₹${trip.fare} × ${ticketQuantity}). Please add money from the Home screen.`
+      notify.error(
+        `Wallet has ₹${walletBalance.toFixed(2)}, but total fare for ${ticketQuantity} passenger${ticketQuantity > 1 ? "s" : ""} is ₹${totalFare}. Please add money from Home.`
       );
       return;
     }
@@ -429,7 +430,7 @@ export default function MetroScreen() {
         <div className="order-1 lg:order-none mb-2 p-4 pt-6 lg:p-0 flex justify-between items-start gap-2 shrink-0">
           <div>
             <div className="flex items-center gap-1.5 mb-1">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping" />
+              <span className="w-2 h-2 rounded-full bg-emerald-500" />
               <h2 className="text-[10px] text-emerald-600 dark:text-emerald-400 uppercase tracking-widest font-black">
                 Official BMRCL Network
               </h2>
@@ -513,7 +514,7 @@ export default function MetroScreen() {
                 type="button"
                 onClick={() => scrollLineTabs("right")}
                 aria-label="Scroll right to see Pink line"
-                className="w-7 h-7 ml-1 rounded-xl bg-pink-500 hover:bg-pink-600 text-white shadow-md flex items-center justify-center transition-all cursor-pointer shadow-pink-500/30 animate-pulse shrink-0"
+                className="w-7 h-7 ml-1 rounded-xl bg-pink-500 hover:bg-pink-600 text-white shadow-sm flex items-center justify-center transition-all cursor-pointer shrink-0"
                 title="Scroll right to see Pink Line (13)"
               >
                 <ChevronRight size={16} />

@@ -11,6 +11,7 @@ import {
   AlertCircle,
   Sparkles,
 } from "lucide-react";
+import { notify } from "@/components/AppFeedback";
 
 export type CrowdLevel = "Low" | "Moderate" | "High";
 
@@ -185,7 +186,7 @@ export default function CrowdReportPrompt({
           }, 3500);
         } else {
           const data = await res.json();
-          alert(`Report error: ${data.error || "Failed to submit"}`);
+          notify.error(`Report error: ${data.error || "Failed to submit"}`);
         }
       } catch (err) {
         console.error("Crowd reporting submission error:", err);

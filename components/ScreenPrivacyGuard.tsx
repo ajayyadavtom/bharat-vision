@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ShieldAlert, ShieldCheck, Lock, EyeOff } from "lucide-react";
+import { ShieldAlert, ShieldCheck, Lock } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useAppStore } from "@/lib/store";
 
@@ -18,8 +18,8 @@ export default function ScreenPrivacyGuard() {
     clearSecurityShield,
   } = useAppStore();
 
-  const [isExtendedScreen, setIsExtendedScreen] = useState(false);
   const [lockCooldownSec, setLockCooldownSec] = useState(0);
+  const lockCooldownRef = useRef(0);
   const lockTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const cooldownIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const filePickerExemptUntilRef = useRef<number>(0);
@@ -31,7 +31,9 @@ export default function ScreenPrivacyGuard() {
   // Enforce timed lockouts when screenshot/recording/print shortcuts or APIs are triggered
   const engageTimedShield = (reason: string, durationMs = 4000) => {
     triggerSecurityShield(reason);
-    setLockCooldownSec(Math.ceil(durationMs / 1000));
+    const secs = Math.ceil(durationMs / 1000);
+    lockCooldownRef.current = secs;
+    setLockCooldownSec(secs);
 
     if (lockTimerRef.current) clearTimeout(lockTimerRef.current);
     if (cooldownIntervalRef.current) clearInterval(cooldownIntervalRef.current);
@@ -40,8 +42,10 @@ export default function ScreenPrivacyGuard() {
       setLockCooldownSec((prev) => {
         if (prev <= 1) {
           if (cooldownIntervalRef.current) clearInterval(cooldownIntervalRef.current);
+          lockCooldownRef.current = 0;
           return 0;
         }
+        lockCooldownRef.current = prev - 1;
         return prev - 1;
       });
     }, 1000);
@@ -50,6 +54,7 @@ export default function ScreenPrivacyGuard() {
       if (typeof document !== "undefined" && document.visibilityState === "visible" && document.hasFocus()) {
         clearSecurityShield();
       }
+      lockCooldownRef.current = 0;
       setLockCooldownSec(0);
     }, durationMs);
   };
@@ -57,18 +62,7 @@ export default function ScreenPrivacyGuard() {
   useEffect(() => {
     if (typeof window === "undefined" || typeof navigator === "undefined") return;
 
-    // 1. Detect multi-monitor / external casting display where supported
-    const updateScreenTopology = () => {
-      try {
-        const ext = Boolean((window.screen as unknown as { isExtended?: boolean })?.isExtended);
-        setIsExtendedScreen(ext);
-      } catch {
-        setIsExtendedScreen(false);
-      }
-    };
-    updateScreenTopology();
-
-    // 2. Runtime Guard: Block browser Screen Sharing & Screen Recording APIs (getDisplayMedia)
+    // 1. Runtime Guard: Block browser Screen Sharing & Screen Recording APIs (getDisplayMedia)
     const mediaDevices = navigator.mediaDevices as MediaDevices & {
       __bvOriginalGetDisplayMedia?: MediaDevices["getDisplayMedia"];
       __bvOriginalGetUserMedia?: MediaDevices["getUserMedia"];
@@ -167,14 +161,14 @@ export default function ScreenPrivacyGuard() {
       }
     };
 
-    // 4. Visibility, App Switcher & Focus Loss Protection
+    // 4. Visibility & Focus Protection (Only engage full-screen shield when Strict App Blur is enabled)
     const handleVisibilityChange = () => {
       if (pathname === "/login") return;
-      if (!privacyScreenGuard && !isSensitiveRoute) return;
+      if (!privacyScreenGuard || !privacyStrictAppBlur) return;
       if (document.visibilityState === "hidden") {
-        if (Date.now() < filePickerExemptUntilRef.current && !isSensitiveRoute) return;
+        if (Date.now() < filePickerExemptUntilRef.current) return;
         triggerSecurityShield("Tab hidden / App switcher preview protected.");
-      } else if (document.visibilityState === "visible" && lockCooldownSec === 0) {
+      } else if (document.visibilityState === "visible" && lockCooldownRef.current === 0) {
         if (document.hasFocus()) {
           clearSecurityShield();
         }
@@ -183,32 +177,28 @@ export default function ScreenPrivacyGuard() {
 
     const handlePageHide = () => {
       if (pathname === "/login") return;
-      if (!privacyScreenGuard && !isSensitiveRoute) return;
+      if (!privacyScreenGuard || !privacyStrictAppBlur) return;
       triggerSecurityShield("Session backgrounded — screen redacted.");
     };
 
     const handleWindowBlur = () => {
-      if (pathname === "/login" || !privacyScreenGuard) return;
-      if (Date.now() < filePickerExemptUntilRef.current && !isSensitiveRoute) return;
-      if (privacyStrictAppBlur || isSensitiveRoute) {
-        triggerSecurityShield(
-          "Window focus lost — screenshot, snipping & screen-share preview shielded."
-        );
-      }
+      if (pathname === "/login" || !privacyScreenGuard || !privacyStrictAppBlur) return;
+      if (Date.now() < filePickerExemptUntilRef.current) return;
+      triggerSecurityShield(
+        "Window focus lost — screenshot & screen-share preview shielded."
+      );
     };
 
     const handleWindowFocus = () => {
       filePickerExemptUntilRef.current = 0;
-      if (lockCooldownSec === 0 && !lockTimerRef.current) {
-        clearSecurityShield();
-      } else if (lockCooldownSec === 0) {
+      if (lockCooldownRef.current === 0) {
         clearSecurityShield();
       }
     };
 
-    // 5. Screenshot, Screen Recording & Print Shortcut Interception (Capture Phase)
+    // 5. Screenshot, Screen Recording & Print Shortcut Interception (only when strict protection is active)
     const handleKeyGuard = (e: KeyboardEvent) => {
-      if (!privacyScreenGuard && !isSensitiveRoute) return;
+      if (!privacyScreenGuard || !privacyStrictAppBlur) return;
 
       const keyLower = (e.key || "").toLowerCase();
       const isPrintScreen =
@@ -271,23 +261,25 @@ export default function ScreenPrivacyGuard() {
       engageTimedShield("Picture-in-Picture video detachment blocked.", 3500);
     };
 
-    // 7. Block right-click & drag extraction on protected zones / sensitive routes
+    // 7. Block right-click, drag & copy only on explicit protected pass cards when strict blur is enabled
     const handleContextMenu = (e: MouseEvent) => {
+      if (!privacyStrictAppBlur) return;
       const target = e.target as HTMLElement | null;
-      const inProtected = Boolean(target?.closest(".bv-protected-surface"));
-      if (inProtected || (privacyScreenGuard && isSensitiveRoute)) {
+      if (target?.closest(".bv-protected-surface")) {
         e.preventDefault();
       }
     };
 
     const handleDragStart = (e: DragEvent) => {
+      if (!privacyStrictAppBlur) return;
       const target = e.target as HTMLElement | null;
-      if (target?.closest(".bv-protected-surface") || isSensitiveRoute) {
+      if (target?.closest(".bv-protected-surface")) {
         e.preventDefault();
       }
     };
 
     const handleCopy = (e: ClipboardEvent) => {
+      if (!privacyStrictAppBlur) return;
       const target = e.target as HTMLElement | null;
       if (!target) return;
       const isEditable =
@@ -297,7 +289,7 @@ export default function ScreenPrivacyGuard() {
         Boolean(target.closest(".select-text"));
       if (isEditable) return;
 
-      if (target.closest(".bv-protected-surface") || (privacyScreenGuard && isSensitiveRoute)) {
+      if (target.closest(".bv-protected-surface")) {
         e.preventDefault();
         engageTimedShield("Copying protected pass/ticket data is restricted.", 2500);
       }
@@ -315,7 +307,6 @@ export default function ScreenPrivacyGuard() {
     document.addEventListener("contextmenu", handleContextMenu, true);
     document.addEventListener("dragstart", handleDragStart, true);
     document.addEventListener("copy", handleCopy, true);
-    window.addEventListener("resize", updateScreenTopology);
 
     return () => {
       window.removeEventListener("click", handlePointerClickCapture, true);
@@ -330,7 +321,6 @@ export default function ScreenPrivacyGuard() {
       document.removeEventListener("contextmenu", handleContextMenu, true);
       document.removeEventListener("dragstart", handleDragStart, true);
       document.removeEventListener("copy", handleCopy, true);
-      window.removeEventListener("resize", updateScreenTopology);
       if (lockTimerRef.current) clearTimeout(lockTimerRef.current);
       if (cooldownIntervalRef.current) clearInterval(cooldownIntervalRef.current);
     };
@@ -339,23 +329,11 @@ export default function ScreenPrivacyGuard() {
     privacyScreenGuard,
     privacyStrictAppBlur,
     isSensitiveRoute,
-    lockCooldownSec,
     triggerSecurityShield,
     clearSecurityShield,
   ]);
 
   if (!isSecurityShieldActive) {
-    // Non-blocking multi-display awareness pill on sensitive routes only
-    if (isExtendedScreen && isSensitiveRoute && privacyScreenGuard) {
-      return (
-        <div className="fixed bottom-20 md:bottom-4 right-4 z-[95] pointer-events-none">
-          <div className="bg-slate-900/90 text-amber-300 border border-amber-500/40 px-3 py-1.5 rounded-full shadow-lg text-[10px] font-bold flex items-center gap-1.5 backdrop-blur-md">
-            <EyeOff size={12} className="text-amber-400 shrink-0" />
-            <span>External Display Active · Forensic Watermark Enforced</span>
-          </div>
-        </div>
-      );
-    }
     return null;
   }
 

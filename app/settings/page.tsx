@@ -37,7 +37,8 @@ import {
   MonitorOff
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
-import { useAppStore, persistCustomAvatar } from "@/lib/store";
+import { useAppStore, persistCustomAvatar, clearDurableRideHistory } from "@/lib/store";
+import { notify, confirmAction } from "@/components/AppFeedback";
 import { 
   getNotificationPermission, 
   requestNotificationPermission, 
@@ -486,8 +487,10 @@ export default function SettingsScreen() {
                   <Globe size={18} />
                 </div>
                 <div className="text-left">
-                  <p className="text-sm font-bold text-slate-900 dark:text-white">Language</p>
-                  <p className="text-xs text-slate-500">English (Auto-Detected)</p>
+                  <p className="text-sm font-bold text-slate-900 dark:text-white">{t[lang as keyof typeof t].appLang}</p>
+                  <p className="text-xs text-slate-500">
+                    {lang === "kn" ? t.kn.kannada : lang === "hi" ? t.hi.hindi : "English (Default)"}
+                  </p>
                 </div>
               </div>
               <ChevronRight size={18} className="text-slate-400" />
@@ -1113,9 +1116,16 @@ export default function SettingsScreen() {
                       </div>
                       <button
                         type="button"
-                        onClick={() => {
-                          if (window.confirm("Are you sure you want to permanently clear all your ride history and journey receipts? This action cannot be undone.")) {
-                            clearRideHistory();
+                        onClick={async () => {
+                          const confirmed = await confirmAction({
+                            title: "Clear Ride History?",
+                            message: "Permanently delete all your ride history and journey receipts? This action cannot be undone.",
+                            confirmLabel: "Clear All",
+                            tone: "danger",
+                          });
+                          if (confirmed) {
+                            await clearRideHistory();
+                            notify.success("All journey receipts and ride history cleared.");
                           }
                         }}
                         disabled={!rideHistory || rideHistory.length === 0}
@@ -1129,8 +1139,44 @@ export default function SettingsScreen() {
                       </button>
                     </div>
                     
-                    <button className="mt-4 w-full text-center py-3 text-red-500 font-bold text-sm hover:underline">
-                      Delete My Account & Data
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const confirmed = await confirmAction({
+                          title: "Delete Account & Local Data?",
+                          message: "This will wipe your saved passes, ride history, NCMC link, and preferences from this device and sign you out.",
+                          confirmLabel: "Delete Data & Sign Out",
+                          tone: "danger",
+                        });
+                        if (!confirmed) return;
+                        clearDurableRideHistory(["last", "Guest"]);
+                        localStorage.removeItem("bharat-vision-storage");
+                        localStorage.removeItem("bv_user_accounts");
+                        localStorage.removeItem("bv_user_avatars");
+                        localStorage.removeItem("bv_custom_avatars");
+                        sessionStorage.clear();
+                        useAppStore.setState({
+                          userName: "Guest",
+                          profilePictureUrl: null,
+                          isCustomAvatar: false,
+                          bookedRide: null,
+                          rideHistory: [],
+                          activeTickets: [],
+                          activePasses: [],
+                          activePass: null,
+                          isStudentVerified: false,
+                          studentDetails: null,
+                        });
+                        try {
+                          await supabase.auth.signOut();
+                        } catch {}
+                        notify.info("Local account data wiped. Signed out.");
+                        setActiveModal(null);
+                        router.replace("/login");
+                      }}
+                      className="mt-4 w-full text-center py-3 text-red-500 font-bold text-sm hover:underline cursor-pointer"
+                    >
+                      {t[lang as keyof typeof t].delAcc}
                     </button>
                   </div>
                 </div>

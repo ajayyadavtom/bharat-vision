@@ -34,6 +34,7 @@ import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useAppStore } from "@/lib/store";
 import { fetchMapboxRoute } from "@/lib/mapbox";
+import { notify } from "@/components/AppFeedback";
 import { requestBrowserLocation, reverseGeocodeCoordinates } from "@/lib/location";
 import { 
   calculateBestBusSuggestion, 
@@ -49,7 +50,7 @@ const GoogleNavSystem = dynamic(() => import("../../components/GoogleNavSystem")
 
 export default function RoutePlannerScreen() {
   const router = useRouter();
-  const { addKarma, walletBalance } = useAppStore();
+  const { addKarma, walletBalance, deductBalance, addActivePass, addRideHistory } = useAppStore();
 
   // Navigation mode: Google Maps Navigation vs BMTC Bus Planner
   const [plannerTab, setPlannerTab] = useState<"google_nav" | "bus_planner">("google_nav");
@@ -228,7 +229,7 @@ export default function RoutePlannerScreen() {
       (window as unknown as { webkitSpeechRecognition?: any }).webkitSpeechRecognition;
 
     if (!SpeechRecognition) {
-      alert("Voice recognition is not supported in this browser. Please type your destination.");
+      notify.warning("Voice recognition is not supported in this browser. Please type your destination.");
       return;
     }
 
@@ -758,7 +759,41 @@ export default function RoutePlannerScreen() {
                 <button
                   type="button"
                   onClick={() => {
-                    alert(`Journey booked! ₹${suggestion.fareRupees} token added to your Pass.`);
+                    const fare = suggestion.fareRupees;
+                    if (walletBalance < fare) {
+                      notify.error(`Insufficient wallet balance (₹${walletBalance.toFixed(2)}). Ticket fare is ₹${fare}. Top up from Home.`);
+                      return;
+                    }
+                    deductBalance(fare);
+                    const ticketId = `BUS-${Math.floor(100000 + Math.random() * 900000)}`;
+                    const now = Date.now();
+                    const routeLabel = `${suggestion.boardingStop.name} ➔ ${suggestion.alightingStop.name}`;
+                    addActivePass({
+                      id: ticketId,
+                      name: `Route ${suggestion.busCode} Ticket`,
+                      type: "Single Journey",
+                      price: fare,
+                      network: "BMTC Unified Transit",
+                      boundDeviceId: "DEVICE-ACTIVE",
+                      expiry: now + 4 * 3600 * 1000,
+                      lastMigratedAt: null,
+                      qrPayload: `BV-BUS:${ticketId}:${suggestion.busCode}:${now}`,
+                    });
+                    addRideHistory({
+                      id: ticketId,
+                      category: "bus",
+                      type: `BMTC Route ${suggestion.busCode}`,
+                      network: "BMTC Bangalore Transit",
+                      origin: suggestion.boardingStop.name,
+                      destination: suggestion.alightingStop.name,
+                      route: routeLabel,
+                      ticketId,
+                      fare,
+                      dateString: `Today, ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`,
+                      timestamp: now,
+                      status: "Active",
+                    });
+                    notify.success(`Route ${suggestion.busCode} ticket (₹${fare}) booked & added to Pass!`);
                     router.push("/pass");
                   }}
                   className="px-4 bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-950 font-black py-3 rounded-2xl shadow-md active:scale-95 transition-all text-xs flex items-center justify-center gap-1.5 cursor-pointer"

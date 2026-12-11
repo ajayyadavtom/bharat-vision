@@ -26,6 +26,7 @@ import { motion, AnimatePresence } from "framer-motion";
 // ABSOLUTE ALIAS PATHS
 import { useAppStore, EmergencyContact } from "@/lib/store";
 import { supabase } from "@/lib/supabase";
+import { notify } from "@/components/AppFeedback";
 
 export default function SafetyScreen() {
   const { 
@@ -158,6 +159,8 @@ export default function SafetyScreen() {
   };
 
   const triggerOfflineSos = () => {
+    setSosActive(true);
+    notify.warning("SOS emergency protocol triggered! Preparing 112 SMS with GPS.", "SafeKeep SOS Active");
     if (navigator.geolocation) {
       navigator.geolocation.getCurrentPosition(
         (position) => {
@@ -215,13 +218,28 @@ export default function SafetyScreen() {
 
   return (
     <div className="flex flex-col h-[100dvh] md:h-full overflow-y-auto no-scrollbar pb-28 md:pb-8 bg-slate-50 dark:bg-slate-950 px-4 md:px-10 xl:px-14 pt-8 md:pt-6 [&>*]:shrink-0 relative md:max-w-[1500px] xl:max-w-[1640px] md:mx-auto md:w-full">
-      {/* Background Pulse Effect when SOS is active */}
+      {/* Background Pulse Effect & Dismissible SOS Banner when SOS is active */}
       {sosActive && (
-        <motion.div
-          animate={{ opacity: [0.1, 0.3, 0.1] }}
-          transition={{ duration: 1, repeat: Infinity }}
-          className="absolute inset-0 bg-red-500 pointer-events-none z-0"
-        />
+        <>
+          <motion.div
+            animate={{ opacity: [0.08, 0.25, 0.08] }}
+            transition={{ duration: 1, repeat: Infinity }}
+            className="absolute inset-0 bg-red-500 pointer-events-none z-0"
+          />
+          <div className="relative z-20 mb-4 bg-red-600 text-white px-4 py-3 rounded-2xl shadow-lg flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 text-xs font-black">
+              <ShieldAlert size={18} className="animate-pulse shrink-0" />
+              <span>SOS PROTOCOL ACTIVE — Emergency 112 SMS & GPS Ready</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setSosActive(false)}
+              className="bg-white/20 hover:bg-white/30 text-white text-[11px] font-bold px-3 py-1 rounded-xl transition-colors cursor-pointer shrink-0"
+            >
+              I&apos;m Safe
+            </button>
+          </div>
+        </>
       )}
 
       {/* Desktop 2-Column Responsive Layout */}
@@ -242,10 +260,10 @@ export default function SafetyScreen() {
             onPointerDown={handlePointerDown}
             onPointerUp={handlePointerUp}
             onPointerLeave={handlePointerUp}
-            whileTap={{ scale: 0.9 }}
-            className="w-20 h-20 bg-red-600 rounded-full flex items-center justify-center shadow-[0_0_40px_rgba(239,68,68,0.6)] border-4 border-red-400 relative z-10 touch-none select-none"
+            whileTap={{ scale: 0.94 }}
+            className="w-20 h-20 bg-red-600 hover:bg-red-500 rounded-full flex items-center justify-center shadow-[0_0_25px_rgba(239,68,68,0.4)] border-4 border-red-400 relative z-10 touch-none select-none cursor-pointer"
           >
-            <ShieldAlert size={36} className="text-white animate-pulse" />
+            <ShieldAlert size={34} className="text-white" />
           </motion.button>
         </div>
 
@@ -263,7 +281,7 @@ export default function SafetyScreen() {
           disabled={isDispatching}
           className="p-4 rounded-3xl border-2 border-red-500 bg-red-600 hover:bg-red-700 text-white flex flex-col items-center justify-center text-center transition-all shadow-[0_0_25px_rgba(239,68,68,0.4)] active:scale-95"
         >
-          <PhoneCall size={28} className="mb-2 animate-bounce" />
+          <PhoneCall size={26} className="mb-2" />
           <span className="text-xs font-black uppercase tracking-wider">Direct Call 112</span>
           <span className="text-[10px] text-red-100 font-medium mt-0.5">Auto-Sends GPS</span>
         </button>

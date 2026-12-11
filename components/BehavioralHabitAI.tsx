@@ -28,8 +28,8 @@ export default function BehavioralHabitAI() {
     let windowType: "morning" | "evening" | "offpeak" = "offpeak";
     let windowLabel = "Commute Pattern";
     let badgeText = "Real-Time AI Telemetry";
-    let origin = "Yelahanka";
-    let destination = "East West College";
+    let origin = "Kempegowda Bus Station (Majestic)";
+    let destination = "Electronic City Phase 1";
     let fare = 45;
     let eta = 38;
 
@@ -37,16 +37,16 @@ export default function BehavioralHabitAI() {
       windowType = "morning";
       windowLabel = "Morning Commute";
       badgeText = "Peak Commute Window";
-      origin = "Yelahanka";
-      destination = "East West College";
+      origin = "Kempegowda Bus Station (Majestic)";
+      destination = "Electronic City Phase 1";
       fare = 45;
       eta = 38;
     } else if (isEvening) {
       windowType = "evening";
       windowLabel = "Evening Return Trip";
       badgeText = "Return Routine Detected";
-      origin = "East West College";
-      destination = "Yelahanka";
+      origin = "Electronic City Phase 1";
+      destination = "Kempegowda Bus Station (Majestic)";
       fare = 45;
       eta = 42;
     }

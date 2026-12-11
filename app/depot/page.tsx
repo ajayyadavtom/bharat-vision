@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { Users, AlertTriangle, Bus, Radio, CheckCircle2, TrendingUp, ShieldAlert, RefreshCw } from "lucide-react";
+import { Users, Radio, CheckCircle2, TrendingUp, ShieldAlert, RefreshCw, ArrowLeft } from "lucide-react";
 import { motion } from "framer-motion";
+import Link from "next/link";
 
 interface CorridorTelemetry {
   route: string;
@@ -34,20 +35,29 @@ export default function DepotDashboard() {
     }, 1200);
   };
 
+  const totalActiveBuses = corridors.reduce((sum, c) => sum + c.activeBuses, 0);
+  const totalPassengers = corridors.reduce((sum, c) => sum + c.passengerCount, 0);
+  const surgeZonesCount = corridors.filter((c) => c.surgeStatus !== "Normal").length;
+
   return (
-    <div className="flex flex-col h-[100dvh] md:h-full overflow-y-auto no-scrollbar pb-[120px] md:pb-8 bg-surface-black px-4 pt-8 md:max-w-4xl lg:max-w-5xl md:mx-auto md:w-full md:px-10 xl:px-14 [&>*]:shrink-0">
+    <div className="flex flex-col h-[100dvh] md:h-full overflow-y-auto no-scrollbar pb-[120px] md:pb-8 bg-slate-50 dark:bg-slate-950 px-4 pt-8 md:pt-6 md:max-w-4xl lg:max-w-5xl md:mx-auto md:w-full md:px-10 xl:px-14 [&>*]:shrink-0">
       
       {/* Header */}
-      <div className="mb-6 flex justify-between items-start">
-        <div>
-          <div className="flex items-center gap-2 mb-1">
-            <span className="w-2.5 h-2.5 rounded-full bg-red-500 animate-ping"></span>
-            <h1 className="text-[10px] uppercase tracking-widest text-red-600 dark:text-red-400 font-bold">Depot Command Center</h1>
+      <div className="mb-6 flex justify-between items-start gap-3">
+        <div className="flex items-center gap-3">
+          <Link href="/" className="p-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shadow-xs shrink-0" aria-label="Back to Home">
+            <ArrowLeft size={18} className="text-slate-700 dark:text-slate-200" />
+          </Link>
+          <div>
+            <div className="flex items-center gap-2 mb-0.5">
+              <span className="w-2.5 h-2.5 rounded-full bg-red-500 animate-ping" />
+              <h1 className="text-[10px] uppercase tracking-widest text-red-600 dark:text-red-400 font-bold">Depot Command Center</h1>
+            </div>
+            <h2 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white">Surge Telemetry</h2>
           </div>
-          <h2 className="text-3xl font-extrabold text-slate-900 dark:text-white">Surge Telemetry</h2>
         </div>
-        <div className="bg-surface-dark border border-slate-200 dark:border-brand-dark px-3 py-1.5 rounded-xl shadow-md text-right">
-          <span className="text-[10px] text-slate-500 dark:text-gray-400 font-bold uppercase block">System Status</span>
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-3 py-1.5 rounded-xl shadow-xs text-right">
+          <span className="text-[10px] text-slate-500 dark:text-slate-400 font-bold uppercase block">System Status</span>
           <span className="text-emerald-600 dark:text-emerald-400 font-black text-xs flex items-center gap-1">
             <Radio size={12} className="animate-pulse" /> Live Feed Active
           </span>
@@ -56,20 +66,24 @@ export default function DepotDashboard() {
 
       {/* Overview Metrics Cards */}
       <div className="grid grid-cols-3 gap-3 mb-6">
-        <div className="bg-surface-dark p-4 rounded-2xl border border-slate-200 dark:border-surface-dark flex flex-col justify-between">
-          <p className="text-[10px] text-slate-500 dark:text-gray-400 font-bold uppercase">Active Fleet</p>
-          <p className="text-2xl font-black text-slate-900 dark:text-white mt-2">40 Buses</p>
+        <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 flex flex-col justify-between shadow-xs">
+          <p className="text-[10px] text-slate-500 dark:text-slate-400 font-bold uppercase">Active Fleet</p>
+          <p className="text-2xl font-black text-slate-900 dark:text-white mt-2">{totalActiveBuses} Buses</p>
           <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold mt-1">100% Operational</span>
         </div>
-        <div className="bg-surface-dark p-4 rounded-2xl border border-slate-200 dark:border-surface-dark flex flex-col justify-between">
-          <p className="text-[10px] text-slate-500 dark:text-gray-400 font-bold uppercase">Total Pax</p>
-          <p className="text-2xl font-black text-teal-700 dark:text-brand-accent mt-2">2,540</p>
+        <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 flex flex-col justify-between shadow-xs">
+          <p className="text-[10px] text-slate-500 dark:text-slate-400 font-bold uppercase">Total Pax</p>
+          <p className="text-2xl font-black text-teal-700 dark:text-teal-400 mt-2">{totalPassengers.toLocaleString("en-IN")}</p>
           <span className="text-[10px] text-amber-600 dark:text-amber-400 font-bold mt-1">Peak Hour Load</span>
         </div>
-        <div className="bg-surface-dark p-4 rounded-2xl border border-slate-200 dark:border-surface-dark flex flex-col justify-between">
-          <p className="text-[10px] text-slate-500 dark:text-gray-400 font-bold uppercase">Surge Zones</p>
-          <p className="text-2xl font-black text-red-600 dark:text-red-400 mt-2">2 Routes</p>
-          <span className="text-[10px] text-red-600 dark:text-red-400 font-bold mt-1">Action Required</span>
+        <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 flex flex-col justify-between shadow-xs">
+          <p className="text-[10px] text-slate-500 dark:text-slate-400 font-bold uppercase">Surge Zones</p>
+          <p className={`text-2xl font-black mt-2 ${surgeZonesCount > 0 ? "text-red-600 dark:text-red-400" : "text-emerald-600 dark:text-emerald-400"}`}>
+            {surgeZonesCount} {surgeZonesCount === 1 ? "Route" : "Routes"}
+          </p>
+          <span className={`text-[10px] font-bold mt-1 ${surgeZonesCount > 0 ? "text-red-600 dark:text-red-400" : "text-emerald-600 dark:text-emerald-400"}`}>
+            {surgeZonesCount > 0 ? "Action Required" : "All Clear"}
+          </span>
         </div>
       </div>
 

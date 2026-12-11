@@ -11,7 +11,9 @@ import { motion, AnimatePresence } from "framer-motion";
 import Link from "next/link";
 import { useTheme } from "next-themes";
 import { useAppStore } from "@/lib/store";
+import { getCityData } from "@/lib/cityData";
 import ProtectedContentShield from "@/components/ProtectedContentShield";
+import { notify } from "@/components/AppFeedback";
 
 export default function ProfileScreen() {
   const { 
@@ -20,6 +22,8 @@ export default function ProfileScreen() {
     walletBalance,
     carbonSavedGrams, 
     karmaPoints, 
+    currentCity,
+    userLocation,
     profilePictureUrl, 
     setProfilePictureUrl, 
     rideHistory,
@@ -28,6 +32,10 @@ export default function ProfileScreen() {
     studentDetails,
     setStudentVerification
   } = useAppStore();
+
+  const cityData = getCityData(currentCity);
+  const karmaTier = karmaPoints >= 2000 ? "Platinum" : karmaPoints >= 1000 ? "Gold" : karmaPoints >= 500 ? "Silver" : "Bronze";
+  const displayName = studentDetails?.name || ((!userName || userName.toLowerCase() === "guest") ? "Commuter" : userName);
 
   const { theme, setTheme, resolvedTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
@@ -108,7 +116,7 @@ export default function ProfileScreen() {
     if (e.target.files && e.target.files[0]) {
       const file = e.target.files[0];
       if (!file.type.startsWith("image/")) {
-        alert("Please select a valid image file.");
+        notify.error("Please select a valid image file.");
         return;
       }
       setIsUploadingImage(true);
@@ -327,11 +335,11 @@ export default function ProfileScreen() {
                 ) : (
                   <div className="flex items-center gap-2">
                     <h3 className="text-xl font-black text-slate-900 dark:text-white truncate">
-                      {studentDetails?.name || ((!userName || userName.toLowerCase() === "guest") ? "Ajay M." : userName)}
+                      {displayName}
                     </h3>
                     <button 
                       onClick={() => { 
-                        setEditName(studentDetails?.name || ((!userName || userName.toLowerCase() === "guest") ? "Ajay M." : userName)); 
+                        setEditName(displayName); 
                         setIsEditingName(true); 
                       }}
                       className="p-1.5 bg-slate-100 dark:bg-slate-800 rounded-full hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer shrink-0"
@@ -345,7 +353,7 @@ export default function ProfileScreen() {
                 
                 <p className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5 mt-1">
                   <MapPin size={13} className="text-emerald-500 shrink-0" /> 
-                  <span>Yelahanka, Bengaluru (Karnataka)</span>
+                  <span>{userLocation?.locality ? `${userLocation.locality}, ${userLocation.city || cityData.name}` : `${cityData.name}, ${cityData.state}`}</span>
                 </p>
 
                 {/* Status Badges */}
@@ -468,16 +476,19 @@ export default function ProfileScreen() {
                 <p className="text-[10px] text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider mt-1">Carbon Offset</p>
               </div>
               
-              {/* Karma Points */}
-              <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-3.5 sm:p-4 rounded-2xl flex flex-col justify-between shadow-sm transition-colors">
-                <div className="bg-amber-50 dark:bg-amber-900/30 w-8 h-8 rounded-xl flex items-center justify-center mb-1.5">
+              {/* Karma Points — links to Civic Leaderboard */}
+              <Link href="/leaderboard" className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-amber-400 p-3.5 sm:p-4 rounded-2xl flex flex-col justify-between shadow-sm transition-colors group">
+                <div className="bg-amber-50 dark:bg-amber-900/30 w-8 h-8 rounded-xl flex items-center justify-center mb-1.5 group-hover:scale-105 transition-transform">
                   <Medal size={16} className="text-amber-500 dark:text-amber-400" />
                 </div>
                 <p className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white mt-1">
                   {karmaPoints} <span className="text-xs text-slate-500 dark:text-slate-400 font-bold">pts</span>
                 </p>
-                <p className="text-[10px] text-amber-600 dark:text-amber-400 font-bold uppercase tracking-wider mt-1">Rank: Bronze</p>
-              </div>
+                <p className="text-[10px] text-amber-600 dark:text-amber-400 font-bold uppercase tracking-wider mt-1 flex items-center gap-1">
+                  <span>Rank: {karmaTier}</span>
+                  <ChevronRight size={10} />
+                </p>
+              </Link>
 
               {/* Total Rides */}
               <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-3.5 sm:p-4 rounded-2xl flex flex-col justify-between shadow-sm transition-colors">
@@ -991,7 +1002,7 @@ export default function ProfileScreen() {
                         Verified Student Name
                       </span>
                       <p className="text-sm font-black text-slate-900 dark:text-white mt-0.5">
-                        {studentDetails?.name || userName || "Ajay M."}
+                        {displayName}
                       </p>
                     </div>
 
@@ -1001,7 +1012,7 @@ export default function ProfileScreen() {
                           Date of Birth
                         </span>
                         <p className="text-xs font-bold text-slate-900 dark:text-white mt-0.5">
-                          {studentDetails?.dob || "07-07-2007"}
+                          {studentDetails?.dob || "Verified"}
                         </p>
                       </div>
                       <div>
@@ -1009,7 +1020,7 @@ export default function ProfileScreen() {
                           USN / Roll Number
                         </span>
                         <p className="text-xs font-mono font-bold text-slate-900 dark:text-white mt-0.5">
-                          {studentDetails?.studentIdNumber || "1EW21CS042"}
+                          {studentDetails?.studentIdNumber || "ID Verified"}
                         </p>
                       </div>
                     </div>
@@ -1019,10 +1030,10 @@ export default function ProfileScreen() {
                         Educational Institution
                       </span>
                       <p className="text-xs font-bold text-slate-900 dark:text-white mt-0.5">
-                        {studentDetails?.college || "East West College of Engineering"}
+                        {studentDetails?.college || "Verified Educational Institution"}
                       </p>
                       <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">
-                        {studentDetails?.university || "Visvesvaraya Technological University (VTU)"}
+                        {studentDetails?.university || "Recognized University / Board"}
                       </p>
                     </div>
                   </div>

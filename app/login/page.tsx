@@ -58,15 +58,15 @@ export default function LoginScreen() {
 
   // Google Account Picker Modal State (Fallback if OAuth domain redirect encounters restriction)
   const [showGoogleModal, setShowGoogleModal] = useState(false);
-  const [customGoogleEmail, setCustomGoogleEmail] = useState("ajayyadavtom@gmail.com");
+  const [customGoogleEmail, setCustomGoogleEmail] = useState("commuter@bharatvision.in");
 
-  const cachedAjayAvatar = useMemo(() => {
+  const cachedDemoAvatar = useMemo(() => {
     if (typeof window === "undefined") return null;
     try {
-      const custom = loadCustomAvatar("ajayyadavtom@gmail.com") || loadCustomAvatar("Ajay Yadav") || loadCustomAvatar("last");
+      const custom = loadCustomAvatar("commuter@bharatvision.in") || loadCustomAvatar("Demo Commuter") || loadCustomAvatar("last");
       if (custom && !custom.startsWith("blob:")) return custom;
       const cache = JSON.parse(localStorage.getItem("bv_user_avatars") || "{}");
-      const url = cache["ajayyadavtom@gmail.com"] || cache["Ajay Yadav"] || cache["last"] || null;
+      const url = cache["commuter@bharatvision.in"] || cache["Demo Commuter"] || cache["last"] || null;
       return url && !url.startsWith("blob:") ? url : null;
     } catch {
       return null;
@@ -805,28 +805,28 @@ export default function LoginScreen() {
                 to continue to <strong className="text-slate-900 dark:text-white">Bharat Vision</strong>
               </p>
 
-              {/* Primary Google Account Card */}
+              {/* Primary Demo Google Account Card */}
               <button
                 type="button"
-                onClick={() => handleSelectGoogleAccount("ajayyadavtom@gmail.com", "Ajay Yadav")}
+                onClick={() => handleSelectGoogleAccount("commuter@bharatvision.in", "Demo Commuter")}
                 className="w-full flex items-center gap-3.5 p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/80 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 transition-all text-left mb-3 group cursor-pointer"
               >
                 <div className="w-10 h-10 rounded-full bg-emerald-600 dark:bg-emerald-500 text-white dark:text-slate-900 font-black text-sm flex items-center justify-center shrink-0 overflow-hidden shadow-xs">
-                  {cachedAjayAvatar ? (
+                  {cachedDemoAvatar ? (
                     <img
-                      src={cachedAjayAvatar}
-                      alt="Ajay Yadav"
+                      src={cachedDemoAvatar}
+                      alt="Demo Commuter"
                       referrerPolicy="no-referrer"
                       crossOrigin="anonymous"
                       className="w-full h-full object-cover"
                     />
                   ) : (
-                    "AY"
+                    "DC"
                   )}
                 </div>
                 <div className="flex-1 min-w-0">
-                  <p className="text-xs font-bold text-slate-900 dark:text-white truncate">Ajay Yadav</p>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">ajayyadavtom@gmail.com</p>
+                  <p className="text-xs font-bold text-slate-900 dark:text-white truncate">Demo Commuter</p>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">commuter@bharatvision.in</p>
                 </div>
                 <ArrowRight size={16} className="text-emerald-500 group-hover:translate-x-1 transition-transform shrink-0" />
               </button>

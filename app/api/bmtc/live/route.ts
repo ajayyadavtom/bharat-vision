@@ -437,7 +437,7 @@ export async function GET(req: Request) {
       nextDeparture: nextUpcomingDeparture,
       tripCount,
       timetable,
-      source: "bmtc-live-api",
+      source: "bmtc-gtfs-schedule",
       timestamp: Date.now(),
     });
   }

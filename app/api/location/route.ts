@@ -58,7 +58,7 @@ export async function GET(req: NextRequest) {
     const lat = parseFloat(latParam);
     const lon = parseFloat(lonParam);
 
-    if (isNaN(lat) || isNaN(lon)) {
+    if (isNaN(lat) || isNaN(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) {
       return NextResponse.json({ error: "Invalid coordinates" }, { status: 400 });
     }
 

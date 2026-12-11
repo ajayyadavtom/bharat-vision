@@ -376,7 +376,7 @@ export const useAppStore = create<AppState>()(
       privacyLiveLocation: true,
       privacyCamera: true,
       privacyScreenGuard: true,
-      privacyStrictAppBlur: true,
+      privacyStrictAppBlur: false,
       isSecurityShieldActive: false,
       securityShieldReason: null,
       securityBlockedAttempts: 0,
@@ -801,42 +801,57 @@ export const useAppStore = create<AppState>()(
 
       // 1. SYNCED WALLET: Updates local state and instantly pushes to Supabase PostgreSQL
       addMoney: async (amount: number) => {
-        set((state) => ({ walletBalance: state.walletBalance + amount }));
-        
-        const { data: { user } } = await supabase.auth.getUser();
-        if (user) {
-          const newBalance = get().walletBalance;
-          await supabase
-            .from('commuter_profiles')
-            .update({ wallet_balance: newBalance })
-            .eq('id', user.id);
+        if (!Number.isFinite(amount) || amount <= 0) return;
+        set((state) => ({ walletBalance: Number((state.walletBalance + amount).toFixed(2)) }));
+
+        try {
+          const { data: { user } } = await supabase.auth.getUser();
+          if (user) {
+            const newBalance = get().walletBalance;
+            await supabase
+              .from('commuter_profiles')
+              .update({ wallet_balance: newBalance })
+              .eq('id', user.id);
+          }
+        } catch (err) {
+          console.warn("Supabase wallet sync warning:", err);
         }
       },
 
       deductBalance: async (amount: number) => {
-        set((state) => ({ walletBalance: Math.max(0, state.walletBalance - amount) }));
-        
-        const { data: { user } } = await supabase.auth.getUser();
-        if (user) {
-          const newBalance = get().walletBalance;
-          await supabase
-            .from('commuter_profiles')
-            .update({ wallet_balance: newBalance })
-            .eq('id', user.id);
+        if (!Number.isFinite(amount) || amount <= 0) return;
+        set((state) => ({ walletBalance: Number(Math.max(0, state.walletBalance - amount).toFixed(2)) }));
+
+        try {
+          const { data: { user } } = await supabase.auth.getUser();
+          if (user) {
+            const newBalance = get().walletBalance;
+            await supabase
+              .from('commuter_profiles')
+              .update({ wallet_balance: newBalance })
+              .eq('id', user.id);
+          }
+        } catch (err) {
+          console.warn("Supabase wallet sync warning:", err);
         }
       },
 
       // 2. SYNCED KARMA: Updates local state and persists points to cloud profile
       addKarma: async (points: number) => {
-        set((state) => ({ karmaPoints: state.karmaPoints + points }));
-        
-        const { data: { user } } = await supabase.auth.getUser();
-        if (user) {
-          const newKarma = get().karmaPoints;
-          await supabase
-            .from('commuter_profiles')
-            .update({ karma_points: newKarma })
-            .eq('id', user.id);
+        if (!Number.isFinite(points) || points === 0) return;
+        set((state) => ({ karmaPoints: Math.max(0, state.karmaPoints + points) }));
+
+        try {
+          const { data: { user } } = await supabase.auth.getUser();
+          if (user) {
+            const newKarma = get().karmaPoints;
+            await supabase
+              .from('commuter_profiles')
+              .update({ karma_points: newKarma })
+              .eq('id', user.id);
+          }
+        } catch (err) {
+          console.warn("Supabase karma sync warning:", err);
         }
       },
 
@@ -1057,7 +1072,11 @@ export const useAppStore = create<AppState>()(
         activePass: state.activePass,
         activePasses: state.activePasses,
         activeTickets: state.activeTickets,
-        ncmcCard: state.ncmcCard
+        ncmcCard: state.ncmcCard,
+        isStudentVerified: state.isStudentVerified,
+        studentDetails: state.studentDetails,
+        emergencyContacts: state.emergencyContacts,
+        notificationSettings: state.notificationSettings
       }),
     }
   )

@@ -24,6 +24,7 @@ import NcmcCardModal from "@/components/NcmcCardModal";
 import NcmcTopUpModal from "@/components/NcmcTopUpModal";
 import UpiGateway from "@/components/UpiGateway";
 import ProtectedContentShield from "@/components/ProtectedContentShield";
+import { notify } from "@/components/AppFeedback";
 
 export default function NcmcPage() {
   const { ncmcCard, setNcmcCard, topUpNcmcCard, userName } = useAppStore();
@@ -341,7 +342,7 @@ export default function NcmcPage() {
         onSuccess={() => {
           topUpNcmcCard(pendingAmount);
           setShowUpi(false);
-          alert(`SUCCESS: ₹${pendingAmount} credited to your physical NCMC card chip!`);
+          notify.success(`₹${pendingAmount} credited to your NCMC card!`);
         }}
       />
     </div>

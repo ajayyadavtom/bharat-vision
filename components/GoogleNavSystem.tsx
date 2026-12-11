@@ -103,6 +103,7 @@ const POPULAR_HUBS: PlaceSuggestion[] = [
   { id: "hub-hebbal", name: "Hebbal Flyover Junction", subtitle: "North ORR Hub", lat: 13.0358, lon: 77.597, source: "hub" },
   { id: "hub-ypr", name: "Yeshwanthpur Railway Station", subtitle: "Tumkur Rd", lat: 13.0232, lon: 77.5502, source: "hub" },
   { id: "hub-jayanagar", name: "Jayanagar 4th Block", subtitle: "South Bengaluru", lat: 12.9299, lon: 77.5833, source: "hub" },
+  { id: "hub-mgroad", name: "MG Road Metro Station", subtitle: "Central Business District", lat: 12.9756, lon: 77.6066, source: "hub" },
 ];
 
 // Component to handle camera bounds, step focus, resize invalidation & user pan unlock
@@ -328,9 +329,45 @@ export default function GoogleNavSystem({
   const mobileSearchRef = useRef<HTMLDivElement>(null);
   const geocodeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isOriginLiveRef = useRef(isOriginLive);
+  const userPosRef = useRef<[number, number] | null>(null);
   useEffect(() => {
     isOriginLiveRef.current = isOriginLive;
   }, [isOriginLive]);
+  useEffect(() => {
+    userPosRef.current = userPos;
+  }, [userPos]);
+
+  // Pre-fill Origin / Destination from URL query params (?origin=...&dest=...)
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const originParam = params.get("origin");
+    const destParam = params.get("dest");
+    if (originParam) {
+      const matchOrigin = POPULAR_HUBS.find(
+        (h) =>
+          h.name.toLowerCase().includes(originParam.toLowerCase()) ||
+          h.id.toLowerCase() === originParam.toLowerCase()
+      );
+      if (matchOrigin) {
+        isOriginLiveRef.current = false;
+        setIsOriginLive(false);
+        setOriginName(matchOrigin.name);
+        setOriginCoords([matchOrigin.lat, matchOrigin.lon]);
+      }
+    }
+    if (destParam) {
+      const matchDest = POPULAR_HUBS.find(
+        (h) =>
+          h.name.toLowerCase().includes(destParam.toLowerCase()) ||
+          h.id.toLowerCase() === destParam.toLowerCase()
+      );
+      if (matchDest) {
+        setDestName(matchDest.name);
+        setDestCoords([matchDest.lat, matchDest.lon]);
+      }
+    }
+  }, []);
 
   const hasMapboxToken = Boolean(MAPBOX_PUBLIC_TOKEN && MAPBOX_PUBLIC_TOKEN.trim() !== "");
   const activeStyle: MapboxStyleOption =
@@ -397,10 +434,10 @@ export default function GoogleNavSystem({
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  // Fetch Route whenever Origin, Destination or Travel Mode changes
+  // Fetch Route whenever Origin, Destination or Travel Mode changes (without spamming on GPS watch ticks)
   const calculateRoute = useCallback(
     async (fromCoords?: [number, number], toCoords?: [number, number]) => {
-      const start = fromCoords || originCoords || userPos;
+      const start = fromCoords || originCoords || userPosRef.current;
       const end = toCoords || destCoords;
 
       if (!start || !end) return;
@@ -424,15 +461,15 @@ export default function GoogleNavSystem({
         setIsLoadingRoute(false);
       }
     },
-    [originCoords, userPos, destCoords, travelMode]
+    [originCoords, destCoords, travelMode]
   );
 
-  // Trigger recalculation on coordinate / mode changes
+  // Trigger recalculation only on explicit origin/dest/mode changes
   useEffect(() => {
-    if ((originCoords || userPos) && destCoords) {
+    if ((originCoords || userPosRef.current) && destCoords) {
       calculateRoute();
     }
-  }, [originCoords, userPos, destCoords, travelMode, calculateRoute]);
+  }, [originCoords, destCoords, travelMode, calculateRoute]);
 
   // Combined local + live geocoding search
   const runUnifiedSearch = useCallback(

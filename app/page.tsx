@@ -4,7 +4,6 @@ import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { 
   Search, 
-  Leaf, 
   Ticket, 
   TrainFront, 
   CreditCard, 
@@ -16,7 +15,6 @@ import {
   CloudLightning,
   User, 
   MapPin, 
-  Medal, 
   Sparkles,
   Droplets,
   Wind,
@@ -43,8 +41,6 @@ export default function VisionHome() {
     appLang, 
     userName, 
     walletBalance, 
-    carbonSavedGrams, 
-    karmaPoints, 
     currentCity, 
     setCurrentCity, 
     addMoney, 
@@ -60,6 +56,7 @@ export default function VisionHome() {
   // Live Location & Weather / US AQI State
   const [liveWeather, setLiveWeather] = useState<RealtimeWeatherData | null>(null);
   const [showClimateModal, setShowClimateModal] = useState(false);
+  const [showMoreTools, setShowMoreTools] = useState(false);
   const [isLocating, setIsLocating] = useState(false);
   const [profileImgError, setProfileImgError] = useState(false);
 
@@ -182,8 +179,8 @@ export default function VisionHome() {
     }
   };
 
-  const handlePaymentSuccess = () => {
-    addMoney(500);
+  const handlePaymentSuccess = (paidAmount?: number) => {
+    addMoney(paidAmount || 500);
     setIsPaymentOpen(false);
   };
 
@@ -273,12 +270,12 @@ export default function VisionHome() {
               </div>
 
               <h2 className="text-2xl lg:text-3xl font-black text-slate-900 dark:text-white tracking-tight">
-                {tHome[appLang as keyof typeof tHome]?.greeting || tHome.en.greeting}, {userName ? (userName.toLowerCase() === "guest" ? "Ajay" : userName.split(" ")[0]) : "Ajay"} 👋
+                {tHome[appLang as keyof typeof tHome]?.greeting || tHome.en.greeting}, {userName ? (userName.toLowerCase() === "guest" ? "Commuter" : userName.split(" ")[0]) : "Commuter"} 👋
               </h2>
             </div>
 
-            {/* Mobile Profile & Badges */}
-            <div className="flex md:hidden flex-col items-end gap-2">
+            {/* Mobile Profile Avatar */}
+            <div className="flex md:hidden items-center">
               <Link href="/profile" className="w-10 h-10 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-full flex items-center justify-center shadow-sm active:scale-95 transition-transform hover:bg-slate-50 dark:hover:bg-slate-800 overflow-hidden">
                 {profilePictureUrl && !profileImgError ? (
                   <img 
@@ -293,16 +290,6 @@ export default function VisionHome() {
                   <User size={18} className="text-slate-600 dark:text-slate-300" />
                 )}
               </Link>
-              <div className="flex flex-col gap-1 items-end">
-                <div className="flex items-center gap-1.5 bg-emerald-100 dark:bg-emerald-900/30 px-3 py-1 rounded-full border border-emerald-200 dark:border-emerald-800 shadow-sm cursor-default">
-                  <Leaf size={12} className="text-emerald-600 dark:text-emerald-400" />
-                  <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold">{carbonSavedGrams || 0}g</span>
-                </div>
-                <div className="flex items-center gap-1.5 bg-amber-100 dark:bg-amber-900/30 px-3 py-1 rounded-full border border-amber-200 dark:border-amber-800 shadow-sm cursor-default">
-                  <Medal size={12} className="text-amber-600 dark:text-amber-400" />
-                  <span className="text-[10px] text-amber-600 dark:text-amber-400 font-bold">{karmaPoints || 0} pts</span>
-                </div>
-              </div>
             </div>
           </motion.div>
 
@@ -324,10 +311,10 @@ export default function VisionHome() {
             <div className="flex items-center flex-wrap gap-1.5 mt-2.5">
               <span className="text-[10px] uppercase font-bold text-slate-500 dark:text-slate-400 shrink-0">Popular:</span>
               {[
-                { label: "Silk Board ⇄ Hebbal", href: "/map" },
-                { label: "Majestic ⇄ Whitefield", href: "/map" },
-                { label: "Airport Vayu Vajra", href: "/map" },
-                { label: "Indiranagar ⇄ MG Road", href: "/map" },
+                { label: "Silk Board ⇄ Hebbal", href: "/map?origin=Silk%20Board&dest=Hebbal" },
+                { label: "Majestic ⇄ Whitefield", href: "/map?origin=Majestic&dest=Whitefield" },
+                { label: "Airport Vayu Vajra", href: "/map?origin=Majestic&dest=Kempegowda%20International%20Airport" },
+                { label: "Indiranagar ⇄ MG Road", href: "/map?origin=Indiranagar&dest=MG%20Road" },
               ].map((hub) => (
                 <Link
                   key={hub.label}
@@ -358,7 +345,13 @@ export default function VisionHome() {
           <motion.div variants={itemVariants}>
             <h3 className="text-sm font-extrabold text-slate-900 dark:text-white mb-2.5 flex items-center justify-between">
               <span>Rapid Transit Hub</span>
-              <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold">Bengaluru Unified</span>
+              <button
+                type="button"
+                onClick={() => setShowMoreTools((v) => !v)}
+                className="text-[11px] text-emerald-600 dark:text-emerald-400 font-bold hover:underline cursor-pointer"
+              >
+                {showMoreTools ? "Hide Tools" : "More Tools"}
+              </button>
             </h3>
             <div className="grid grid-cols-3 gap-2.5">
               <Link href="/pass" className="group flex flex-col items-center justify-center bg-white dark:bg-slate-900 p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 hover:border-emerald-500 transition-all shadow-sm">
@@ -407,6 +400,38 @@ export default function VisionHome() {
                 <span className="text-[11px] font-bold text-slate-700 dark:text-slate-300">Habit AI</span>
               </button>
             </div>
+
+            {/* Collapsible Secondary Transit & Civic Tools */}
+            <AnimatePresence>
+              {showMoreTools && (
+                <motion.div
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: "auto" }}
+                  exit={{ opacity: 0, height: 0 }}
+                  className="mt-3 pt-3 border-t border-slate-200/70 dark:border-slate-800 grid grid-cols-3 gap-2 overflow-hidden"
+                >
+                  {[
+                    { label: "Route Planner", href: "/route" },
+                    { label: "3D Bus Radar", href: "/live" },
+                    { label: "Leaderboard", href: "/leaderboard" },
+                    { label: "Bus Lens", href: "/lens" },
+                    { label: "AR Wayfinder", href: "/ar-nav" },
+                    { label: "Ultra-Lite", href: "/lite" },
+                    { label: "Surge Stats", href: "/forecasting" },
+                    { label: "Depot Ops", href: "/depot" },
+                    { label: "Conductor ETM", href: "/conductor" },
+                  ].map((tool) => (
+                    <Link
+                      key={tool.href}
+                      href={tool.href}
+                      className="text-[11px] font-bold text-center text-slate-700 dark:text-slate-300 bg-white dark:bg-slate-900 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 hover:text-emerald-700 dark:hover:text-emerald-300 border border-slate-200 dark:border-slate-800 px-2 py-2 rounded-xl transition-colors shadow-xs"
+                    >
+                      {tool.label}
+                    </Link>
+                  ))}
+                </motion.div>
+              )}
+            </AnimatePresence>
           </motion.div>
 
           {/* Live Location Weather & US AQI Dashboard Card */}
@@ -459,8 +484,8 @@ export default function VisionHome() {
                     liveWeather.commuterAlert
                   }
                 </span>
-                <span className="text-[9px] text-emerald-500 font-bold uppercase tracking-wider shrink-0 flex items-center gap-1">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping" />
+                <span className="text-[9px] text-emerald-600 dark:text-emerald-400 font-bold uppercase tracking-wider shrink-0 flex items-center gap-1">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                   Live
                 </span>
               </div>
@@ -507,7 +532,7 @@ export default function VisionHome() {
             <div className="flex items-center justify-between shrink-0">
               <div>
                 <div className="flex items-center gap-2 mb-0.5">
-                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-ping" />
+                  <span className="w-2 h-2 rounded-full bg-emerald-500" />
                   <span className="text-[10px] font-black uppercase tracking-widest text-emerald-600 dark:text-emerald-400">
                     Live Transit Radar
                   </span>
@@ -570,7 +595,13 @@ export default function VisionHome() {
 
       <AnimatePresence>
         {isPaymentOpen && (
-          <UpiGateway isOpen={isPaymentOpen} amount={500} onSuccess={handlePaymentSuccess} onCancel={() => setIsPaymentOpen(false)} />
+          <UpiGateway
+            isOpen={isPaymentOpen}
+            amount={500}
+            allowCustomAmount
+            onSuccess={handlePaymentSuccess}
+            onCancel={() => setIsPaymentOpen(false)}
+          />
         )}
       </AnimatePresence>
 

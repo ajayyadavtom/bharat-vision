@@ -9,7 +9,6 @@ const LiveMap = dynamic(() => import("../../components/LiveMap"), { ssr: false }
 
 import RouteDeviationAI from "../../components/RouteDeviationAI";
 import ProximityChime from "../../components/ProximityChime";
-import SmartBoardingCard from "../../components/SmartBoardingCard";
 import CrowdReportPrompt from "../../components/CrowdReportPrompt";
 import SmartTripPlanner from "../../components/SmartTripPlanner";
 import { useAppStore } from "@/lib/store";
@@ -72,6 +71,7 @@ export default function TrackScreen() {
   const [showDropdown, setShowDropdown] = useState(false);
   const [activeRouteDetails, setActiveRouteDetails] = useState<BmtcRouteDetails | null>(null);
   const [showAllStops, setShowAllStops] = useState(false);
+  const [companionTab, setCompanionTab] = useState<"stops" | "alerts" | "planner">("stops");
   const [destination, setDestination] = useState("");
 
   // Live Multi-Bus Fleet State
@@ -268,16 +268,11 @@ export default function TrackScreen() {
   };
 
   const popularCorridors = [
-    { code: "500D", label: "500D (Silk Board ⇄ Hebbal ORR)" },
-    { code: "KIA9", label: "KIA-9 (Airport 24x7 Express)" },
-    { code: "365", label: "365 (Majestic ⇄ Bannerghatta)" },
-    { code: "V500D", label: "V-500D (Hebbal ⇄ Silk Board AC)" },
-    { code: "G2", label: "G-2 (Brigade Rd ⇄ Sarjapur)" },
-    { code: "285H", label: "285H (Koluvarayanahalli ⇄ KR Market)" },
-    { code: "335E", label: "335E (Majestic ⇄ Whitefield)" },
-    { code: "250", label: "250 (Majestic ⇄ Yelahanka)" },
-    { code: "KBS3C", label: "KBS-3C (Majestic ⇄ Chandapura)" },
-    { code: "401K", label: "401K (Yelahanka ⇄ Kengeri)" },
+    { code: "500D", label: "500D ORR" },
+    { code: "KIA9", label: "KIA-9 Airport" },
+    { code: "335E", label: "335E Whitefield" },
+    { code: "250", label: "250 Yelahanka" },
+    { code: "365", label: "365 Bannerghatta" },
   ];
 
   return (
@@ -475,9 +470,8 @@ export default function TrackScreen() {
             {/* Live Buses Count & Route Header */}
             <div className="bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-700 text-white rounded-3xl p-3.5 sm:p-4 shadow-md flex items-center justify-between">
               <div className="flex items-center gap-3">
-                <div className="relative flex items-center justify-center shrink-0">
-                  <div className={`w-3.5 h-3.5 rounded-full ${liveVehicles.length > 0 ? "bg-emerald-300 animate-ping" : "bg-white/40"} absolute`} />
-                  <div className={`w-3.5 h-3.5 rounded-full ${liveVehicles.length > 0 ? "bg-emerald-200" : "bg-white/60"} relative`} />
+                <div className="flex items-center justify-center shrink-0">
+                  <div className={`w-3 h-3 rounded-full ${liveVehicles.length > 0 ? "bg-emerald-200" : "bg-white/60"}`} />
                 </div>
                 <div className="min-w-0">
                   <h3 className="text-sm font-black tracking-wide flex items-center gap-2">
@@ -599,7 +593,7 @@ export default function TrackScreen() {
                   </div>
                   <div className="text-right shrink-0 pl-2">
                     <span className="text-[9px] font-bold uppercase text-slate-400 block">Arrival ETA</span>
-                    <span className="text-base font-black text-emerald-600 dark:text-emerald-400 block animate-pulse">
+                    <span className="text-base font-black text-emerald-600 dark:text-emerald-400 block">
                       {selectedBus.eta}
                     </span>
                   </div>
@@ -689,120 +683,133 @@ export default function TrackScreen() {
           </div>
         )}
 
-        {/* Selected Route Alignment & Bus Stops Timeline Drawer */}
-        {activeRouteDetails && (
-          <div className="order-5 lg:order-none shrink-0 px-4 lg:px-0">
-            <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm">
-              <div className="flex items-start justify-between border-b border-slate-100 dark:border-slate-800 pb-3 mb-3">
-                <div>
-                  <div className="flex items-center gap-2 mb-1">
-                    <span className="bg-emerald-500 text-white font-black text-xs px-2.5 py-0.5 rounded-md">
-                      {activeRouteDetails.routeNumber}
+        {/* Clean Tabbed Companion Tools (Stops, Alarms & Crowd, Trip Compare) */}
+        <div className="order-5 lg:order-none shrink-0 px-4 lg:px-0 pb-6 lg:pb-4 flex flex-col gap-3">
+          <div className="grid grid-cols-3 gap-1 bg-white dark:bg-slate-900 p-1 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs">
+            {[
+              { id: "stops" as const, label: "Route & Stops" },
+              { id: "alerts" as const, label: "Alarms & Crowd" },
+              { id: "planner" as const, label: "Trip Compare" },
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setCompanionTab(tab.id)}
+                className={`py-2 px-2 rounded-xl text-[11px] font-bold transition-all cursor-pointer ${
+                  companionTab === tab.id
+                    ? "bg-emerald-600 text-white shadow-xs"
+                    : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          {companionTab === "stops" && (
+            activeRouteDetails ? (
+              <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm">
+                <div className="flex items-start justify-between border-b border-slate-100 dark:border-slate-800 pb-3 mb-3">
+                  <div>
+                    <div className="flex items-center gap-2 mb-1">
+                      <span className="bg-emerald-500 text-white font-black text-xs px-2.5 py-0.5 rounded-md">
+                        {activeRouteDetails.routeNumber}
+                      </span>
+                      <span className="text-[10px] text-slate-500 font-bold uppercase tracking-wider">
+                        BMTC GTFS Route
+                      </span>
+                    </div>
+                    <h3 className="text-sm font-extrabold text-slate-900 dark:text-white line-clamp-1">
+                      {activeRouteDetails.fullName || `${activeRouteDetails.origin} ➔ ${activeRouteDetails.destination}`}
+                    </h3>
+                  </div>
+                  <div className="text-right">
+                    <span className="text-xs font-black text-emerald-600 dark:text-emerald-400 block">
+                      {activeRouteDetails.stopsCount} Stops
                     </span>
-                    <span className="text-[10px] text-slate-500 font-bold uppercase tracking-wider">
-                      Official BMTC GTFS Route
+                    <span className="text-[10px] text-slate-500 dark:text-slate-400 font-bold block">
+                      {activeRouteDetails.tripCount} Trips/day
                     </span>
                   </div>
-                  <h3 className="text-sm font-extrabold text-slate-900 dark:text-white line-clamp-1">
-                    {activeRouteDetails.fullName || `${activeRouteDetails.origin} ➔ ${activeRouteDetails.destination}`}
-                  </h3>
                 </div>
-                <div className="text-right">
-                  <span className="text-xs font-black text-emerald-600 dark:text-emerald-400 block">
-                    {activeRouteDetails.stopsCount} Stops
+
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-[11px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    Route Stops
                   </span>
-                  <span className="text-[10px] text-slate-500 dark:text-slate-400 font-bold block">
-                    {activeRouteDetails.tripCount} Trips/day
-                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setShowAllStops(!showAllStops)}
+                    className="text-xs text-emerald-600 dark:text-emerald-400 font-bold cursor-pointer hover:underline"
+                  >
+                    {showAllStops ? "Show Less ▲" : `View All (${activeRouteDetails.stopsCount}) ▼`}
+                  </button>
                 </div>
-              </div>
 
-              {/* Stops Timeline Accordion */}
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-[11px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                  Route Stops Navigation
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setShowAllStops(!showAllStops)}
-                  className="text-xs text-emerald-600 dark:text-emerald-400 font-bold cursor-pointer hover:underline"
-                >
-                  {showAllStops ? "Show Less ▲" : `View All (${activeRouteDetails.stopsCount}) ▼`}
-                </button>
-              </div>
-
-              <div className="flex flex-col gap-2 max-h-56 overflow-y-auto no-scrollbar pr-1">
-                {(showAllStops
-                  ? activeRouteDetails.stops
-                  : activeRouteDetails.stops.slice(0, 5)
-                ).map((stop, idx) => {
-                  const isStart = idx === 0;
-                  const isEnd = idx === activeRouteDetails.stops.length - 1;
-                  return (
-                    <div
-                      key={`${stop.name}-${idx}`}
-                      className="flex items-center gap-2.5 p-2 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800 text-xs"
-                    >
+                <div className="flex flex-col gap-2 max-h-56 overflow-y-auto no-scrollbar pr-1">
+                  {(showAllStops
+                    ? activeRouteDetails.stops
+                    : activeRouteDetails.stops.slice(0, 5)
+                  ).map((stop, idx) => {
+                    const isStart = idx === 0;
+                    const isEnd = idx === activeRouteDetails.stops.length - 1;
+                    return (
                       <div
-                        className={`w-6 h-6 rounded-full flex items-center justify-center font-bold text-[10px] shrink-0 text-white ${
-                          isStart ? "bg-emerald-500" : isEnd ? "bg-rose-500" : "bg-sky-500"
-                        }`}
+                        key={`${stop.name}-${idx}`}
+                        className="flex items-center gap-2.5 p-2 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800 text-xs"
                       >
-                        {idx + 1}
+                        <div
+                          className={`w-6 h-6 rounded-full flex items-center justify-center font-bold text-[10px] shrink-0 text-white ${
+                            isStart ? "bg-emerald-500" : isEnd ? "bg-rose-500" : "bg-sky-500"
+                          }`}
+                        >
+                          {idx + 1}
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <p className="font-bold text-slate-900 dark:text-white truncate">{stop.name}</p>
+                          <p className="text-[10px] text-slate-400">
+                            {isStart ? "Origin Terminal" : isEnd ? "Destination Terminal" : `Stop #${idx + 1}`}
+                          </p>
+                        </div>
                       </div>
-                      <div className="flex-1 min-w-0">
-                        <p className="font-bold text-slate-900 dark:text-white truncate">{stop.name}</p>
-                        <p className="text-[10px] text-slate-400">
-                          {isStart ? "Origin Terminal" : isEnd ? "Destination Terminal" : `Intermediate Stop #${idx + 1}`}
-                        </p>
-                      </div>
-                    </div>
-                  );
-                })}
+                    );
+                  })}
+                </div>
               </div>
+            ) : (
+              <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 text-center text-xs text-slate-500 dark:text-slate-400">
+                Select or search a bus route above to view its complete stop-by-stop timeline.
+              </div>
+            )
+          )}
+
+          {companionTab === "alerts" && (
+            <div className="flex flex-col gap-3">
+              <ProximityChime
+                busCode={busCode || "500D"}
+                userLocation={userLoc}
+                routeStops={activeRouteDetails?.stops}
+                routeName={activeRouteDetails?.fullName || activeRouteDetails?.routeNumber}
+              />
+              <CrowdReportPrompt busId={busCode || "500D"} availableBuses={["500D", "335E", "250", "KIA9", "KBS3C"]} />
+              <RouteDeviationAI
+                externalTrigger={triggerAnomaly}
+                resetTrigger={() => setTriggerAnomaly(false)}
+                busRouteId={busCode || "500D"}
+              />
             </div>
-          </div>
-        )}
+          )}
 
-        {/* Route Deviation AI Anomaly Engine (10-minute cooldown, transit velocity gated) */}
-        <div className="order-6 lg:order-none shrink-0 px-4 lg:px-0">
-          <RouteDeviationAI
-            externalTrigger={triggerAnomaly}
-            resetTrigger={() => setTriggerAnomaly(false)}
-            busRouteId={busCode || "500D"}
-          />
-        </div>
-
-        {/* Proximity Deboarding Chime Engine (Active for all routes, auto-notifies on route switch) */}
-        <div className="order-7 lg:order-none shrink-0 px-4 lg:px-0">
-          <ProximityChime
-            busCode={busCode || "500D"}
-            userLocation={userLoc}
-            routeStops={activeRouteDetails?.stops}
-            routeName={activeRouteDetails?.fullName || activeRouteDetails?.routeNumber}
-          />
-        </div>
-
-        {/* Real-time Hardware-free Crowd Detection System Prompt */}
-        <div className="order-8 lg:order-none shrink-0 px-4 lg:px-0">
-          <CrowdReportPrompt busId={busCode || "500D"} availableBuses={["500D", "335E", "250", "KIA9", "KBS3C"]} />
-        </div>
-
-        {/* Tokyo & Singapore Crowd Density Engine */}
-        <div className="order-9 lg:order-none shrink-0 px-4 lg:px-0">
-          <SmartBoardingCard />
-        </div>
-
-        {/* Real-time Smart vs Cheap Destination Planner (Automated Bus/Walk/Auto/Metro Calculation) */}
-        <div className="order-10 lg:order-none shrink-0 px-4 lg:px-0 pb-6 lg:pb-4">
-          <SmartTripPlanner
-            userLocation={userLoc}
-            currentBusCode={busCode}
-            onSelectBusRoute={(code) => {
-              setBusCode(code);
-              setSearchQuery(code);
-            }}
-          />
+          {companionTab === "planner" && (
+            <SmartTripPlanner
+              userLocation={userLoc}
+              currentBusCode={busCode}
+              onSelectBusRoute={(code) => {
+                setBusCode(code);
+                setSearchQuery(code);
+              }}
+            />
+          )}
         </div>
 
       </div>

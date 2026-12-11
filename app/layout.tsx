@@ -39,6 +39,7 @@ import { ThemeProvider } from "../components/ThemeProvider";
 import AuthGuard from "../components/AuthGuard";
 import MobileScrollLock from "../components/MobileScrollLock";
 import ScreenPrivacyGuard from "../components/ScreenPrivacyGuard";
+import AppFeedbackHost from "../components/AppFeedback";
 
 export default function RootLayout({
   children,
@@ -55,6 +56,7 @@ export default function RootLayout({
         suppressHydrationWarning
       >
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange={false}>
+          <AppFeedbackHost />
           <AuthGuard>
             <PwaRegistry />
             <MobileScrollLock />

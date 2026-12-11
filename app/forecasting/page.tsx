@@ -12,20 +12,16 @@ import {
   Siren, 
   ArrowRight, 
   BarChart3, 
-  Layers, 
-  ShieldCheck, 
   Search, 
   ChevronDown, 
   ChevronUp, 
-  PieChart, 
-  SlidersHorizontal 
+  SlidersHorizontal,
+  ArrowLeft
 } from "lucide-react";
+import Link from "next/link";
 import { 
-  BMTC_FLEET_STATISTICS, 
   BMTC_DIVISIONAL_FLEET_DATA, 
   OFFICIAL_BMTC_STOPS,
-  BMTCStopRecord,
-  BMTCFleetDivisionRecord 
 } from "@/data/bmtcOfficialData";
 
 interface SurgeNode {
@@ -109,19 +105,24 @@ export default function DemandForecastingDashboard() {
   const availableYears = ["2019-20", "2018-19", "2017-18", "2016-17"];
 
   return (
-    <div className="flex flex-col h-full overflow-y-auto no-scrollbar pb-36 md:pb-8 bg-surface-black px-4 pt-8 md:max-w-[1500px] xl:max-w-[1640px] md:mx-auto md:w-full md:px-10 xl:px-14 [&>*]:shrink-0">
+    <div className="flex flex-col h-full overflow-y-auto no-scrollbar pb-36 md:pb-8 bg-slate-50 dark:bg-slate-950 px-4 pt-8 md:pt-6 md:max-w-[1500px] xl:max-w-[1640px] md:mx-auto md:w-full md:px-10 xl:px-14 [&>*]:shrink-0">
       
       {/* Header */}
-      <div className="mb-6 flex justify-between items-start">
-        <div>
-          <div className="flex items-center gap-2 mb-1">
-            <BarChart3 size={14} className="text-indigo-600 dark:text-indigo-400" />
-            <h1 className="text-[10px] uppercase tracking-widest text-indigo-600 dark:text-indigo-400 font-bold">BMTC Smart City API</h1>
+      <div className="mb-6 flex justify-between items-start gap-3">
+        <div className="flex items-center gap-3">
+          <Link href="/" className="p-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shadow-xs shrink-0" aria-label="Back to Home">
+            <ArrowLeft size={18} className="text-slate-700 dark:text-slate-200" />
+          </Link>
+          <div>
+            <div className="flex items-center gap-2 mb-0.5">
+              <BarChart3 size={14} className="text-indigo-600 dark:text-indigo-400" />
+              <h1 className="text-[10px] uppercase tracking-widest text-indigo-600 dark:text-indigo-400 font-bold">BMTC Smart City API</h1>
+            </div>
+            <h2 className="text-2xl font-black text-slate-900 dark:text-white">Transit Analytics</h2>
           </div>
-          <h2 className="text-2xl font-black text-slate-900 dark:text-white">Transit Analytics</h2>
         </div>
-        <div className="bg-surface-dark border border-indigo-200 dark:border-indigo-900 px-3 py-1.5 rounded-xl shadow-md text-right">
-          <span className="text-[9px] text-slate-500 dark:text-gray-400 font-bold uppercase block">GTFS Realtime</span>
+        <div className="bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-900 px-3 py-1.5 rounded-xl shadow-xs text-right">
+          <span className="text-[9px] text-slate-500 dark:text-slate-400 font-bold uppercase block">GTFS Realtime</span>
           <span className="text-emerald-600 dark:text-emerald-400 font-black text-xs flex items-center gap-1 justify-end">
             <Activity size={12} className="animate-pulse" /> Live Connected
           </span>
@@ -129,7 +130,7 @@ export default function DemandForecastingDashboard() {
       </div>
 
       {/* Navigation Segment Tabs */}
-      <div className="grid grid-cols-3 gap-1 bg-surface-dark p-1 rounded-2xl border border-slate-200 dark:border-brand-dark mb-6">
+      <div className="grid grid-cols-3 gap-1 bg-white dark:bg-slate-900 p-1 rounded-2xl border border-slate-200 dark:border-slate-800 mb-6 shadow-xs">
         <button
           onClick={() => setActiveTab("surge")}
           className={`py-2 text-xs font-bold rounded-xl transition-all flex items-center justify-center gap-1.5 ${

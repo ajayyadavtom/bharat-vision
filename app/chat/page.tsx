@@ -8,6 +8,7 @@ import { getCityData } from "@/lib/cityData";
 import { generateOfflineTransitReply } from "@/lib/offlineTransitEngine";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { notify } from "@/components/AppFeedback";
 
 export default function ChatScreen() {
   const { appLang, currentCity, chatMessages, chatSessions, addChatMessage, startNewChat, loadChatSession, deleteChatSession } = useAppStore();
@@ -173,7 +174,7 @@ export default function ChatScreen() {
 
     const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
     if (!SpeechRecognition) {
-      alert("Speech recognition is not supported in this browser. Please type your message.");
+      notify.warning("Speech recognition is not supported in this browser. Please type your message.");
       return;
     }
 

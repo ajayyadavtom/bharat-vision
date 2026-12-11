@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { Scan, CheckCircle2, XCircle, ShieldCheck, Ticket, Users, RefreshCw, AlertTriangle, Radio, IndianRupee, SmartphoneNfc, ArrowRight } from "lucide-react";
+import { Scan, CheckCircle2, XCircle, RefreshCw, IndianRupee, SmartphoneNfc, ArrowRight, ArrowLeft } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
+import Link from "next/link";
 
 export default function ConductorETMV2() {
   const [activeTab, setActiveTab] = useState<"validate" | "cash-sync">("validate");
@@ -21,6 +22,7 @@ export default function ConductorETMV2() {
   const [cashReceived, setCashReceived] = useState<number>(500);
   const [isTransferring, setIsTransferring] = useState(false);
   const [transferSuccess, setTransferSuccess] = useState(false);
+  const [lastSyncedChange, setLastSyncedChange] = useState<number>(0);
 
   const calculateChange = () => Math.max(0, cashReceived - fareAmount);
 
@@ -28,7 +30,7 @@ export default function ConductorETMV2() {
     setIsScanning(true);
     setTimeout(() => {
       if (type === "valid") {
-        setVerificationResult({ status: "valid", commuterName: "Ajay M.", route: "500D (Hebbal ⇄ Silk Board)" });
+        setVerificationResult({ status: "valid", commuterName: "Verified Commuter", route: "500D (Hebbal ⇄ Silk Board)" });
         setTicketsIssuedCount(prev => prev + 1);
         setTotalRevenue(prev => prev + fareAmount);
       } else {
@@ -43,55 +45,65 @@ export default function ConductorETMV2() {
     if (changeAmount <= 0) return;
 
     setIsTransferring(true);
-    // Simulate optical scan of commuter's wallet receiver QR & instant cloud transfer
+    setLastSyncedChange(changeAmount);
     setTimeout(() => {
       setIsTransferring(false);
       setTransferSuccess(true);
       setDigitalChangeIssued(prev => prev + changeAmount);
-      setTotalRevenue(prev => prev + fareAmount); // Only fare adds to revenue
+      setTotalRevenue(prev => prev + fareAmount);
       setTicketsIssuedCount(prev => prev + 1);
       
       setTimeout(() => {
         setTransferSuccess(false);
         setCashReceived(0);
-      }, 4000);
-    }, 2000);
+      }, 3500);
+    }, 1500);
   };
 
   return (
-    <div className="flex flex-col h-[100dvh] md:h-full overflow-y-auto no-scrollbar pb-[120px] md:pb-8 bg-surface-black px-4 pt-8 md:max-w-4xl lg:max-w-5xl md:mx-auto md:w-full md:px-10 xl:px-14 [&>*]:shrink-0">
+    <div className="flex flex-col h-[100dvh] md:h-full overflow-y-auto no-scrollbar pb-[120px] md:pb-8 bg-slate-50 dark:bg-slate-950 px-4 pt-8 md:pt-6 md:max-w-4xl lg:max-w-5xl md:mx-auto md:w-full md:px-10 xl:px-14 [&>*]:shrink-0">
       
       {/* Header */}
-      <div className="mb-6 flex justify-between items-start">
-        <div>
-          <div className="flex items-center gap-2 mb-1">
-            <span className="w-2.5 h-2.5 rounded-full bg-teal-500 animate-pulse"></span>
-            <h1 className="text-[10px] uppercase tracking-widest text-teal-700 dark:text-brand-light font-bold">Conductor ETM Terminal</h1>
+      <div className="mb-6 flex justify-between items-start gap-3">
+        <div className="flex items-center gap-3">
+          <Link href="/" className="p-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shadow-xs shrink-0" aria-label="Back to Home">
+            <ArrowLeft size={18} className="text-slate-700 dark:text-slate-200" />
+          </Link>
+          <div>
+            <div className="flex items-center gap-2 mb-0.5">
+              <span className="w-2.5 h-2.5 rounded-full bg-teal-500 animate-pulse" />
+              <h1 className="text-[10px] uppercase tracking-widest text-teal-700 dark:text-teal-400 font-bold">Conductor ETM Terminal</h1>
+            </div>
+            <h2 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white">Route 500D</h2>
           </div>
-          <h2 className="text-3xl font-extrabold text-slate-900 dark:text-white">Route 500D</h2>
         </div>
-        <div className="bg-surface-dark border border-slate-200 dark:border-brand-dark px-3 py-1.5 rounded-xl shadow-md text-right">
-          <span className="text-[10px] text-slate-500 dark:text-gray-400 font-bold uppercase block">Device ID</span>
-          <span className="text-slate-900 dark:text-white font-mono text-xs">ETM-BLR-042</span>
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-3 py-1.5 rounded-xl shadow-xs text-right">
+          <span className="text-[10px] text-slate-500 dark:text-slate-400 font-bold uppercase block">Device ID</span>
+          <span className="text-slate-900 dark:text-white font-mono text-xs font-bold">ETM-BLR-042</span>
         </div>
       </div>
 
       {/* ETM Shift Summary Cards */}
-      <div className="grid grid-cols-2 gap-3 mb-6">
-        <div className="bg-surface-dark p-4 rounded-2xl border border-slate-200 dark:border-surface-dark flex flex-col justify-between">
-          <p className="text-[10px] text-slate-500 dark:text-gray-400 font-bold uppercase">Shift Revenue</p>
-          <p className="text-3xl font-black text-slate-900 dark:text-white mt-2">₹{totalRevenue}</p>
+      <div className="grid grid-cols-3 gap-3 mb-6">
+        <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 flex flex-col justify-between shadow-xs">
+          <p className="text-[10px] text-slate-500 dark:text-slate-400 font-bold uppercase">Tickets Issued</p>
+          <p className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white mt-1.5">{ticketsIssuedCount}</p>
+          <span className="text-[10px] text-slate-500 font-bold mt-1">Current Shift</span>
+        </div>
+        <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 flex flex-col justify-between shadow-xs">
+          <p className="text-[10px] text-slate-500 dark:text-slate-400 font-bold uppercase">Shift Revenue</p>
+          <p className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white mt-1.5">₹{totalRevenue}</p>
           <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold mt-1">Live Synced</span>
         </div>
-        <div className="bg-surface-dark p-4 rounded-2xl border border-slate-200 dark:border-surface-dark flex flex-col justify-between">
-          <p className="text-[10px] text-slate-500 dark:text-gray-400 font-bold uppercase">Change Dispensed</p>
-          <p className="text-3xl font-black text-teal-700 dark:text-brand-accent mt-2">₹{digitalChangeIssued}</p>
-          <span className="text-[10px] text-teal-600 dark:text-brand-light font-bold mt-1">Via App Wallet</span>
+        <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 flex flex-col justify-between shadow-xs">
+          <p className="text-[10px] text-slate-500 dark:text-slate-400 font-bold uppercase">Change Digitized</p>
+          <p className="text-2xl sm:text-3xl font-black text-teal-700 dark:text-teal-400 mt-1.5">₹{digitalChangeIssued}</p>
+          <span className="text-[10px] text-teal-600 dark:text-teal-400 font-bold mt-1">Via App Wallet</span>
         </div>
       </div>
 
       {/* Module Toggle */}
-      <div className="flex bg-surface-dark p-1 rounded-xl mb-6 border border-slate-200 dark:border-brand-dark">
+      <div className="flex bg-white dark:bg-slate-900 p-1 rounded-xl mb-6 border border-slate-200 dark:border-slate-800 shadow-xs">
         <button 
           onClick={() => setActiveTab("validate")}
           className={`flex-1 py-3 text-xs font-bold rounded-lg transition-all flex items-center justify-center gap-2 ${activeTab === "validate" ? "bg-teal-700 text-white shadow-md font-black" : "text-slate-600 dark:text-gray-400 hover:text-slate-900 dark:hover:text-white"}`}
@@ -234,7 +246,7 @@ export default function ConductorETMV2() {
                   className="w-full bg-emerald-100 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-900 text-emerald-800 dark:text-emerald-400 font-bold py-4 rounded-xl text-sm flex flex-col items-center justify-center gap-2"
                 >
                   <CheckCircle2 size={24} />
-                  <span>₹{calculateChange()} synced to commuter wallet!</span>
+                  <span>₹{lastSyncedChange} synced to commuter wallet!</span>
                 </motion.div>
               )}
             </div>

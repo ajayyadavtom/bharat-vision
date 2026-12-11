@@ -28,6 +28,7 @@ import QRCode from "react-qr-code";
 import { motion, AnimatePresence } from "framer-motion";
 import Link from "next/link";
 import UpiGateway from "@/components/UpiGateway";
+import { notify, confirmAction } from "@/components/AppFeedback";
 import NcmcCardModal from "@/components/NcmcCardModal";
 import NcmcTopUpModal from "@/components/NcmcTopUpModal";
 import ProtectedContentShield from "@/components/ProtectedContentShield";
@@ -56,7 +57,7 @@ export default function PassScreen() {
     studentDetails,
   } = useAppStore();
   const cityData = getCityData(currentCity);
-  const [activeTab, setActiveTab] = useState<"digital" | "ncmc">("ncmc");
+  const [activeTab, setActiveTab] = useState<"digital" | "ncmc">("digital");
   const [selectedPassId, setSelectedPassId] = useState<string | null>(null);
 
   const [showUpi, setShowUpi] = useState(false);
@@ -503,8 +504,9 @@ export default function PassScreen() {
                           currentDisplayPass.lastMigratedAt &&
                           now - currentDisplayPass.lastMigratedAt < 24 * 3600 * 1000
                         ) {
-                          alert(
-                            "SECURITY PROTOCOL: You can only migrate a pass once every 24 hours to prevent account-sharing fraud.\n\nPlease try again later."
+                          notify.warning(
+                            "Passes can only be migrated once every 24 hours to prevent account-sharing fraud.",
+                            "Security Cooldown Active"
                           );
                           return;
                         }
@@ -513,9 +515,7 @@ export default function PassScreen() {
                           boundDeviceId: deviceFingerprint,
                           lastMigratedAt: now,
                         });
-                        alert(
-                          "SUCCESS! The pass has been cryptographically re-anchored to this device's Secure Enclave."
-                        );
+                        notify.success("Pass re-anchored to this device's Secure Enclave.");
                       }}
                       className="bg-slate-900 dark:bg-white text-white dark:text-slate-900 font-bold px-6 py-3 rounded-xl w-full flex items-center justify-center gap-2 active:scale-95 transition-transform cursor-pointer"
                     >
@@ -719,9 +719,16 @@ export default function PassScreen() {
               <div className="flex justify-between items-center px-2 pt-1 text-[11px] text-slate-500 dark:text-slate-400">
                 <span>Nickname: {ncmcCard.cardNickName || "Primary Transit Card"}</span>
                 <button
-                  onClick={() => {
-                    if (confirm("Are you sure you want to unlink this physical NCMC card?")) {
+                  onClick={async () => {
+                    const confirmed = await confirmAction({
+                      title: "Unlink NCMC Card?",
+                      message: "This will remove the saved RuPay NCMC card from this device.",
+                      confirmLabel: "Unlink Card",
+                      tone: "danger",
+                    });
+                    if (confirmed) {
                       unlinkNcmcCard();
+                      notify.info("NCMC card unlinked.");
                     }
                   }}
                   className="text-rose-600 dark:text-rose-400 hover:text-rose-700 flex items-center gap-1 font-semibold cursor-pointer"
@@ -896,9 +903,9 @@ export default function PassScreen() {
                     addActivePass(passObj);
                     setSelectedPassId(newPassId);
                     if (activeTab === "ncmc") {
-                      alert(
-                        `PASS ACTIVATED: "${pass.name}" has been loaded onto your physical NCMC card chip!`
-                      );
+                      notify.success(`"${pass.name}" loaded onto your NCMC card!`);
+                    } else {
+                      notify.success(`"${pass.name}" activated in your Pass wallet!`);
                     }
                   } else {
                     setPendingAmount(amt);
@@ -989,10 +996,10 @@ export default function PassScreen() {
           setShowUpi(false);
           if (upiMode === "ncmc-topup") {
             topUpNcmcCard(pendingAmount);
-            alert(`SUCCESS: ₹${pendingAmount} credited to your physical NCMC card!`);
+            notify.success(`₹${pendingAmount} credited to your NCMC card!`);
           } else if (upiMode === "wallet-topup") {
             addMoney(pendingAmount);
-            alert(`SUCCESS: ₹${pendingAmount} added to your App Wallet!`);
+            notify.success(`₹${pendingAmount} added to your App Wallet!`);
           } else {
             const newPassId = `PASS-${Math.floor(100000 + Math.random() * 900000)}`;
             const finalPassName = (activePassName || passCatalog[0]?.name || "Transit Pass") + (activeTab === "ncmc" && !activePassName.includes("NCMC") ? " (NCMC Card)" : "");
@@ -1011,9 +1018,9 @@ export default function PassScreen() {
             addActivePass(passObj);
             setSelectedPassId(newPassId);
             if (activeTab === "ncmc" && ncmcCard.isLinked) {
-              alert(
-                `SUCCESS: "${finalPassName}" has been loaded onto your physical NCMC card chip!`
-              );
+              notify.success(`"${finalPassName}" loaded onto your NCMC card!`);
+            } else {
+              notify.success(`"${finalPassName}" is now active!`);
             }
           }
         }}
