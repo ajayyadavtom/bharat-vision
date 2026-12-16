@@ -61,7 +61,7 @@ export default function ConductorETMV2() {
   };
 
   return (
-    <div className="flex flex-col h-[100dvh] md:h-full overflow-y-auto no-scrollbar pb-[120px] md:pb-8 bg-slate-50 dark:bg-slate-950 px-4 pt-8 md:pt-6 md:max-w-4xl lg:max-w-5xl md:mx-auto md:w-full md:px-10 xl:px-14 [&>*]:shrink-0">
+    <div className="flex flex-col h-full overflow-y-auto no-scrollbar pb-8 bg-slate-50 dark:bg-slate-950 px-4 pt-6 md:max-w-4xl lg:max-w-5xl md:mx-auto md:w-full md:px-10 xl:px-14 [&>*]:shrink-0">
       
       {/* Header */}
       <div className="mb-6 flex justify-between items-start gap-3">
@@ -84,20 +84,20 @@ export default function ConductorETMV2() {
       </div>
 
       {/* ETM Shift Summary Cards */}
-      <div className="grid grid-cols-3 gap-3 mb-6">
-        <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 flex flex-col justify-between shadow-xs">
-          <p className="text-[10px] text-slate-500 dark:text-slate-400 font-bold uppercase">Tickets Issued</p>
-          <p className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white mt-1.5">{ticketsIssuedCount}</p>
+      <div className="grid grid-cols-3 gap-2 sm:gap-3 mb-6">
+        <div className="bg-white dark:bg-slate-900 p-3 sm:p-4 rounded-2xl border border-slate-200 dark:border-slate-800 flex flex-col justify-between shadow-xs min-w-0">
+          <p className="text-[10px] text-slate-500 dark:text-slate-400 font-bold uppercase truncate">Tickets Issued</p>
+          <p className="text-xl sm:text-3xl font-black text-slate-900 dark:text-white mt-1.5">{ticketsIssuedCount}</p>
           <span className="text-[10px] text-slate-500 font-bold mt-1">Current Shift</span>
         </div>
-        <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 flex flex-col justify-between shadow-xs">
-          <p className="text-[10px] text-slate-500 dark:text-slate-400 font-bold uppercase">Shift Revenue</p>
-          <p className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white mt-1.5">₹{totalRevenue}</p>
+        <div className="bg-white dark:bg-slate-900 p-3 sm:p-4 rounded-2xl border border-slate-200 dark:border-slate-800 flex flex-col justify-between shadow-xs min-w-0">
+          <p className="text-[10px] text-slate-500 dark:text-slate-400 font-bold uppercase truncate">Shift Revenue</p>
+          <p className="text-xl sm:text-3xl font-black text-slate-900 dark:text-white mt-1.5">₹{totalRevenue}</p>
           <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold mt-1">Live Synced</span>
         </div>
-        <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 flex flex-col justify-between shadow-xs">
-          <p className="text-[10px] text-slate-500 dark:text-slate-400 font-bold uppercase">Change Digitized</p>
-          <p className="text-2xl sm:text-3xl font-black text-teal-700 dark:text-teal-400 mt-1.5">₹{digitalChangeIssued}</p>
+        <div className="bg-white dark:bg-slate-900 p-3 sm:p-4 rounded-2xl border border-slate-200 dark:border-slate-800 flex flex-col justify-between shadow-xs min-w-0">
+          <p className="text-[10px] text-slate-500 dark:text-slate-400 font-bold uppercase truncate">Change Digitized</p>
+          <p className="text-xl sm:text-3xl font-black text-teal-700 dark:text-teal-400 mt-1.5">₹{digitalChangeIssued}</p>
           <span className="text-[10px] text-teal-600 dark:text-teal-400 font-bold mt-1">Via App Wallet</span>
         </div>
       </div>

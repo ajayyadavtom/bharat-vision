@@ -200,7 +200,7 @@ export default function VisionHome() {
         variants={dashboardVariants}
         initial="hidden"
         animate="show"
-        className="flex flex-col lg:grid lg:grid-cols-12 h-full overflow-y-auto lg:overflow-hidden no-scrollbar pb-[120px] lg:pb-0 bg-slate-50 dark:bg-slate-950 relative max-w-[1720px] mx-auto w-full lg:px-8 xl:px-12 lg:py-4 lg:gap-6"
+        className="flex flex-col lg:grid lg:grid-cols-12 h-full overflow-y-auto lg:overflow-hidden no-scrollbar pb-8 lg:pb-0 bg-slate-50 dark:bg-slate-950 relative max-w-[1720px] mx-auto w-full lg:px-8 xl:px-12 lg:py-4 lg:gap-6"
       >
         {/* LEFT COLUMN: Controls, Search, Transit Hub, Wallet & Climate Telemetry */}
         <div className="order-1 lg:col-span-5 xl:col-span-5 flex flex-col lg:h-full lg:overflow-y-auto no-scrollbar gap-4 p-4 pt-8 lg:p-0 lg:pr-2 lg:pb-6 [&>*]:shrink-0">
@@ -498,7 +498,7 @@ export default function VisionHome() {
                   initial={{ opacity: 0, height: 0 }}
                   animate={{ opacity: 1, height: "auto" }}
                   exit={{ opacity: 0, height: 0 }}
-                  className="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800 grid grid-cols-4 gap-2 text-center text-slate-700 dark:text-slate-200"
+                  className="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800 grid grid-cols-2 sm:grid-cols-4 gap-2 text-center text-slate-700 dark:text-slate-200"
                 >
                   <div className="bg-slate-50 dark:bg-slate-800/60 p-2 rounded-xl">
                     <span className="text-[9px] text-slate-600 dark:text-slate-400 font-bold block uppercase flex items-center justify-center gap-0.5">

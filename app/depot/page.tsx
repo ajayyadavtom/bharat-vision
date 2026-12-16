@@ -40,7 +40,7 @@ export default function DepotDashboard() {
   const surgeZonesCount = corridors.filter((c) => c.surgeStatus !== "Normal").length;
 
   return (
-    <div className="flex flex-col h-[100dvh] md:h-full overflow-y-auto no-scrollbar pb-[120px] md:pb-8 bg-slate-50 dark:bg-slate-950 px-4 pt-8 md:pt-6 md:max-w-4xl lg:max-w-5xl md:mx-auto md:w-full md:px-10 xl:px-14 [&>*]:shrink-0">
+    <div className="flex flex-col h-full overflow-y-auto no-scrollbar pb-8 bg-slate-50 dark:bg-slate-950 px-4 pt-6 md:max-w-4xl lg:max-w-5xl md:mx-auto md:w-full md:px-10 xl:px-14 [&>*]:shrink-0">
       
       {/* Header */}
       <div className="mb-6 flex justify-between items-start gap-3">
@@ -65,24 +65,24 @@ export default function DepotDashboard() {
       </div>
 
       {/* Overview Metrics Cards */}
-      <div className="grid grid-cols-3 gap-3 mb-6">
-        <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 flex flex-col justify-between shadow-xs">
-          <p className="text-[10px] text-slate-500 dark:text-slate-400 font-bold uppercase">Active Fleet</p>
-          <p className="text-2xl font-black text-slate-900 dark:text-white mt-2">{totalActiveBuses} Buses</p>
-          <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold mt-1">100% Operational</span>
+      <div className="grid grid-cols-3 gap-2 sm:gap-3 mb-6">
+        <div className="bg-white dark:bg-slate-900 p-3 sm:p-4 rounded-2xl border border-slate-200 dark:border-slate-800 flex flex-col justify-between shadow-xs min-w-0">
+          <p className="text-[10px] text-slate-500 dark:text-slate-400 font-bold uppercase truncate">Active Fleet</p>
+          <p className="text-lg sm:text-2xl font-black text-slate-900 dark:text-white mt-2">{totalActiveBuses} Buses</p>
+          <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold mt-1">Operational</span>
         </div>
-        <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 flex flex-col justify-between shadow-xs">
-          <p className="text-[10px] text-slate-500 dark:text-slate-400 font-bold uppercase">Total Pax</p>
-          <p className="text-2xl font-black text-teal-700 dark:text-teal-400 mt-2">{totalPassengers.toLocaleString("en-IN")}</p>
-          <span className="text-[10px] text-amber-600 dark:text-amber-400 font-bold mt-1">Peak Hour Load</span>
+        <div className="bg-white dark:bg-slate-900 p-3 sm:p-4 rounded-2xl border border-slate-200 dark:border-slate-800 flex flex-col justify-between shadow-xs min-w-0">
+          <p className="text-[10px] text-slate-500 dark:text-slate-400 font-bold uppercase truncate">Total Pax</p>
+          <p className="text-lg sm:text-2xl font-black text-teal-700 dark:text-teal-400 mt-2">{totalPassengers.toLocaleString("en-IN")}</p>
+          <span className="text-[10px] text-amber-600 dark:text-amber-400 font-bold mt-1">Peak Load</span>
         </div>
-        <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 flex flex-col justify-between shadow-xs">
-          <p className="text-[10px] text-slate-500 dark:text-slate-400 font-bold uppercase">Surge Zones</p>
-          <p className={`text-2xl font-black mt-2 ${surgeZonesCount > 0 ? "text-red-600 dark:text-red-400" : "text-emerald-600 dark:text-emerald-400"}`}>
+        <div className="bg-white dark:bg-slate-900 p-3 sm:p-4 rounded-2xl border border-slate-200 dark:border-slate-800 flex flex-col justify-between shadow-xs min-w-0">
+          <p className="text-[10px] text-slate-500 dark:text-slate-400 font-bold uppercase truncate">Surge Zones</p>
+          <p className={`text-lg sm:text-2xl font-black mt-2 ${surgeZonesCount > 0 ? "text-red-600 dark:text-red-400" : "text-emerald-600 dark:text-emerald-400"}`}>
             {surgeZonesCount} {surgeZonesCount === 1 ? "Route" : "Routes"}
           </p>
           <span className={`text-[10px] font-bold mt-1 ${surgeZonesCount > 0 ? "text-red-600 dark:text-red-400" : "text-emerald-600 dark:text-emerald-400"}`}>
-            {surgeZonesCount > 0 ? "Action Required" : "All Clear"}
+            {surgeZonesCount > 0 ? "Action Needed" : "All Clear"}
           </span>
         </div>
       </div>

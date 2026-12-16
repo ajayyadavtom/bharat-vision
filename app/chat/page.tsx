@@ -207,7 +207,7 @@ export default function ChatScreen() {
   };
 
   return (
-    <div className="flex h-[100dvh] md:h-full bg-slate-50 dark:bg-slate-950 relative overflow-hidden md:max-w-[1720px] md:mx-auto md:w-full md:px-10 xl:px-14 md:py-4 md:gap-6">
+    <div className="flex h-full bg-slate-50 dark:bg-slate-950 relative overflow-hidden md:max-w-[1720px] md:mx-auto md:w-full md:px-10 xl:px-14 md:py-4 md:gap-6">
       
       <input 
         type="file" 
@@ -435,7 +435,7 @@ export default function ChatScreen() {
       </div>
 
       {/* Bottom Area: Quick Prompts + Input (Normal Flow, No Overlap) */}
-      <div className="flex flex-col bg-slate-50 dark:bg-slate-950 pb-[72px] md:pb-4 shadow-[0_-10px_20px_rgba(0,0,0,0.03)] dark:shadow-[0_-10px_20px_rgba(0,0,0,0.2)] z-10">
+      <div className="flex flex-col bg-slate-50 dark:bg-slate-950 pb-2 md:pb-4 shadow-[0_-10px_20px_rgba(0,0,0,0.03)] dark:shadow-[0_-10px_20px_rgba(0,0,0,0.2)] z-10">
         
         {/* Quick Prompts */}
         <div className="flex overflow-x-auto no-scrollbar gap-2 px-4 py-3">

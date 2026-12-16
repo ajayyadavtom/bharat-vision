@@ -30,7 +30,7 @@ export default function LiveTrackingPage() {
   const [selectedRoute, setSelectedRoute] = useState("500D");
 
   return (
-    <div className="flex flex-col h-[100dvh] md:h-full bg-slate-50 dark:bg-slate-950 pb-18 md:pb-6 overflow-hidden select-none md:max-w-[1720px] md:mx-auto md:w-full md:px-10 xl:px-14 md:py-4">
+    <div className="flex flex-col h-full bg-slate-50 dark:bg-slate-950 pb-2 md:pb-6 overflow-hidden select-none md:max-w-[1720px] md:mx-auto md:w-full md:px-10 xl:px-14 md:py-4">
       {/* Top Header */}
       <div className="p-4 pt-6 md:pt-4 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border border-slate-200 dark:border-slate-800 md:rounded-2xl flex flex-col gap-3 z-20 shadow-xs shrink-0">
         <div className="flex items-center justify-between">

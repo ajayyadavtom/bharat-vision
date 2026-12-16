@@ -358,7 +358,7 @@ export default function RoutePlannerScreen() {
       </div>
       
       {/* Top Half: Live Map with Route, Boarding, and GPS Markers */}
-      <div className={`absolute top-0 left-0 right-0 lg:static lg:col-start-6 xl:col-start-5 lg:col-span-7 xl:col-span-8 lg:h-[calc(100vh-140px)] lg:min-h-[620px] lg:max-h-[860px] lg:rounded-3xl lg:overflow-hidden lg:shadow-xl transition-all duration-500 ease-in-out ${suggestion ? 'h-[38vh]' : 'h-[52vh]'} z-0`}>
+      <div className={`absolute top-0 left-0 right-0 lg:static lg:col-start-6 xl:col-start-5 lg:col-span-7 xl:col-span-8 lg:h-[calc(100vh-140px)] lg:min-h-[620px] lg:max-h-[860px] lg:rounded-3xl lg:overflow-hidden lg:shadow-xl transition-all duration-500 ease-in-out ${suggestion ? 'h-[36%]' : 'h-[48%]'} z-0`}>
         <LiveMap
           busCode={suggestion?.busCode || "500D"}
           destination={suggestion?.busDestination || destination}
@@ -424,8 +424,8 @@ export default function RoutePlannerScreen() {
       {/* Bottom Half: Interactive Sheet & Best Bus Suggestion Drawer */}
       <motion.div 
         layout
-        className={`absolute bottom-0 left-0 right-0 lg:static lg:col-start-1 lg:col-span-5 xl:col-span-4 lg:h-[calc(100vh-140px)] lg:min-h-[620px] lg:max-h-[860px] lg:rounded-3xl lg:shadow-none bg-slate-100 dark:bg-[#09090b] rounded-t-3xl shadow-[0_-15px_40px_rgba(0,0,0,0.2)] dark:shadow-[0_-15px_40px_rgba(0,0,0,0.6)] z-20 flex flex-col transition-all duration-500 ease-in-out pb-[80px] lg:pb-0 ${
-          suggestion ? 'h-[75vh]' : 'h-[62vh]'
+        className={`absolute bottom-0 left-0 right-0 lg:static lg:col-start-1 lg:col-span-5 xl:col-span-4 lg:h-[calc(100vh-140px)] lg:min-h-[620px] lg:max-h-[860px] lg:rounded-3xl lg:shadow-none bg-slate-100 dark:bg-[#09090b] rounded-t-3xl shadow-[0_-15px_40px_rgba(0,0,0,0.2)] dark:shadow-[0_-15px_40px_rgba(0,0,0,0.6)] z-20 flex flex-col transition-all duration-500 ease-in-out pb-2 lg:pb-0 ${
+          suggestion ? 'h-[68%]' : 'h-[58%]'
         }`}
       >
         {/* Grab Handle */}

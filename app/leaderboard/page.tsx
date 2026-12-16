@@ -109,7 +109,7 @@ export default function LeaderboardScreen() {
   const userLevel = calculateLevel(karmaPoints);
 
   return (
-    <div className="flex flex-col h-full overflow-y-auto no-scrollbar pb-36 md:pb-8 bg-slate-50 dark:bg-slate-950 px-4 md:px-10 xl:px-14 pt-8 md:pt-6 md:max-w-4xl lg:max-w-5xl md:mx-auto md:w-full [&>*]:shrink-0">
+    <div className="flex flex-col h-full overflow-y-auto no-scrollbar pb-8 bg-slate-50 dark:bg-slate-950 px-4 md:px-10 xl:px-14 pt-6 md:max-w-4xl lg:max-w-5xl md:mx-auto md:w-full [&>*]:shrink-0">
       {/* Navigation Header */}
       <div className="flex items-center gap-3 mb-6">
         <Link

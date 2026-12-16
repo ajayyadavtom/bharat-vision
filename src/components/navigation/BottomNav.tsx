@@ -20,8 +20,11 @@ export default function BottomNav() {
   ];
 
   return (
-    <div className="md:hidden fixed bottom-0 left-0 right-0 max-w-md mx-auto bg-white/95 dark:bg-slate-900/95 backdrop-blur-lg border-t border-slate-200 dark:border-white/5 pt-2 pb-[max(12px,env(safe-area-inset-bottom))] z-[100] select-none touch-none">
-      <div className="flex justify-around items-center px-2">
+    <nav
+      aria-label="Mobile Navigation"
+      className="md:hidden shrink-0 w-full bg-white/95 dark:bg-slate-900/95 backdrop-blur-lg border-t border-slate-200 dark:border-white/5 pt-2 pb-[max(10px,env(safe-area-inset-bottom))] z-[100] select-none touch-manipulation"
+    >
+      <div className="flex justify-around items-center px-2 max-w-lg mx-auto">
         {navItems.map((item) => {
           const Icon = item.icon;
           const isActive = pathname === item.href;
@@ -57,6 +60,6 @@ export default function BottomNav() {
           );
         })}
       </div>
-    </div>
+    </nav>
   );
 }

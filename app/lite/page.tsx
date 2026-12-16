@@ -47,7 +47,7 @@ export default function UltraLiteModeScreen() {
   };
 
   return (
-    <div className="h-[100dvh] md:h-full overflow-y-auto no-scrollbar bg-black text-white px-4 py-8 pb-32 md:max-w-2xl md:mx-auto md:w-full md:py-10 font-mono flex flex-col gap-6 selection:bg-white selection:text-black [&>*]:shrink-0">
+    <div className="h-full overflow-y-auto no-scrollbar bg-black text-white px-4 py-6 pb-8 md:max-w-2xl md:mx-auto md:w-full md:py-10 font-mono flex flex-col gap-6 selection:bg-white selection:text-black [&>*]:shrink-0">
       {/* High-Contrast Header */}
       <div className="border-b-4 border-white pb-4 flex justify-between items-start">
         <div>

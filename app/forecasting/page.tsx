@@ -105,7 +105,7 @@ export default function DemandForecastingDashboard() {
   const availableYears = ["2019-20", "2018-19", "2017-18", "2016-17"];
 
   return (
-    <div className="flex flex-col h-full overflow-y-auto no-scrollbar pb-36 md:pb-8 bg-slate-50 dark:bg-slate-950 px-4 pt-8 md:pt-6 md:max-w-[1500px] xl:max-w-[1640px] md:mx-auto md:w-full md:px-10 xl:px-14 [&>*]:shrink-0">
+    <div className="flex flex-col h-full overflow-y-auto no-scrollbar pb-8 bg-slate-50 dark:bg-slate-950 px-4 pt-6 md:max-w-[1500px] xl:max-w-[1640px] md:mx-auto md:w-full md:px-10 xl:px-14 [&>*]:shrink-0">
       
       {/* Header */}
       <div className="mb-6 flex justify-between items-start gap-3">
@@ -273,7 +273,7 @@ export default function DemandForecastingDashboard() {
         <div className="flex flex-col gap-4">
           
           {/* Year Selector */}
-          <div className="flex items-center justify-between bg-surface-dark p-3 rounded-2xl border border-slate-200 dark:border-surface-dark">
+          <div className="flex flex-wrap items-center justify-between gap-2 bg-surface-dark p-3 rounded-2xl border border-slate-200 dark:border-surface-dark">
             <span className="text-xs font-bold text-slate-600 dark:text-slate-400 flex items-center gap-1.5">
               <SlidersHorizontal size={14} className="text-indigo-600 dark:text-indigo-400" /> Fiscal Period:
             </span>
@@ -307,7 +307,7 @@ export default function DemandForecastingDashboard() {
                 </span>
               </div>
 
-              <div className="grid grid-cols-4 gap-2 text-center">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
                 <div className="bg-white dark:bg-surface-black/80 p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs">
                   <p className="text-[9px] text-slate-500 dark:text-slate-400 font-bold uppercase">Total Held</p>
                   <p className="text-base font-black text-slate-900 dark:text-white mt-0.5">{totalRecord.busesHeld}</p>
@@ -372,7 +372,7 @@ export default function DemandForecastingDashboard() {
                     />
                   </div>
 
-                  <div className="grid grid-cols-4 gap-1.5 text-center text-[10px]">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-center text-[10px]">
                     <div className="bg-slate-100 dark:bg-surface-black/60 p-1.5 rounded-lg border border-slate-200 dark:border-slate-800/80">
                       <span className="text-slate-500 block">Held</span>
                       <span className="font-bold text-slate-900 dark:text-white">{div.busesHeld}</span>

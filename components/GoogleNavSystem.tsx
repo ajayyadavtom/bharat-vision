@@ -209,7 +209,7 @@ function MapControlButtons({
   return (
     <div
       className={`absolute right-3 md:right-4 z-[450] flex flex-col items-center gap-2 transition-all ${
-        isNavigating ? "bottom-[168px] md:bottom-6" : "bottom-[225px] md:bottom-6"
+        isNavigating ? "bottom-[104px] md:bottom-6" : "bottom-[148px] md:bottom-6"
       }`}
     >
       {/* Zoom In / Out Stack */}
@@ -1148,7 +1148,7 @@ export default function GoogleNavSystem({
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: 20 }}
-              className="md:hidden absolute bottom-[82px] left-2.5 right-2.5 z-[500] pointer-events-none"
+              className="md:hidden absolute bottom-3 left-2.5 right-2.5 z-[500] pointer-events-none"
             >
               <div className="bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl border border-slate-200/90 dark:border-slate-800 rounded-3xl shadow-2xl p-3.5 pointer-events-auto">
                 <div className="flex items-center justify-between mb-2.5">
@@ -1312,7 +1312,7 @@ export default function GoogleNavSystem({
                 initial={{ opacity: 0, y: 25 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: 25 }}
-                className="absolute bottom-[82px] md:bottom-5 left-3 right-3 md:left-4 md:right-auto md:w-[420px] z-[600]"
+                className="absolute bottom-3 md:bottom-5 left-3 right-3 md:left-4 md:right-auto md:w-[420px] z-[600]"
               >
                 <div className="bg-slate-900/95 text-white p-3.5 md:p-4 rounded-3xl shadow-2xl border border-slate-800 backdrop-blur-xl flex items-center justify-between">
                   <div>
