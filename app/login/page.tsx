@@ -22,7 +22,7 @@ import {
   Moon
 } from "lucide-react";
 import { useTheme } from "next-themes";
-import { supabase, isSupabaseConfigured } from "@/lib/supabase";
+import { supabase, isSupabaseConfigured, checkGoogleOAuthAvailable } from "@/lib/supabase";
 import { useAppStore, loadCustomAvatar, loadSavedGoogleAccounts, normalizeAccountKey } from "@/lib/store";
 
 type LoginMode = "email" | "phone";
@@ -35,6 +35,14 @@ export default function LoginScreen() {
 
   useEffect(() => {
     setMounted(true);
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      const oauthErr = params.get("oauth_error") || params.get("error_description") || params.get("error");
+      if (oauthErr) {
+        setError(`Google Sign-In returned: ${oauthErr}. You can choose or add your Google account below.`);
+        setShowGoogleModal(true);
+      }
+    }
   }, []);
 
   const [loginMode, setLoginMode] = useState<LoginMode>("email");
@@ -305,7 +313,8 @@ export default function LoginScreen() {
     setGoogleLoading(true);
     setError(null);
 
-    if (!isSupabaseConfigured) {
+    const googleOAuthReady = isSupabaseConfigured ? await checkGoogleOAuthAvailable() : false;
+    if (!googleOAuthReady) {
       setShowGoogleModal(true);
       setGoogleLoading(false);
       return;

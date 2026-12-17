@@ -120,10 +120,23 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
     const checkAuth = async () => {
       if (isCancelled) return;
 
-      // 1. Check OAuth redirect tokens FIRST so returning from Google OAuth always switches to that Google account
+      // 1. Check OAuth redirect errors or tokens FIRST so returning from Google OAuth always switches to that Google account
       if (typeof window !== "undefined") {
         const hash = window.location.hash || "";
         const search = window.location.search || "";
+        const searchParams = new URLSearchParams(search);
+        const hashParams = new URLSearchParams(hash.startsWith("#") ? hash.slice(1) : "");
+        const oauthError =
+          searchParams.get("error_description") ||
+          searchParams.get("error") ||
+          hashParams.get("error_description") ||
+          hashParams.get("error");
+        if (oauthError) {
+          setRedirectingToLogin(true);
+          setShowSplash(false);
+          router.replace(`/login?oauth_error=${encodeURIComponent(oauthError)}`);
+          return;
+        }
         if (
           hash.includes("access_token") ||
           search.includes("code=") ||

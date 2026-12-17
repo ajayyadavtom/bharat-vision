@@ -10,6 +10,28 @@ export const isSupabaseConfigured =
   !supabaseUrl.includes("pending-setup.supabase.co") &&
   supabaseAnonKey !== "pending_key";
 
+/**
+ * Checks Supabase GoTrue settings to confirm whether the Google provider is enabled
+ * before redirecting the user away from the login screen.
+ */
+export async function checkGoogleOAuthAvailable(): Promise<boolean> {
+  if (!isSupabaseConfigured || typeof fetch === "undefined") return false;
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 2500);
+    const res = await fetch(`${supabaseUrl.replace(/\/$/, "")}/auth/v1/settings`, {
+      headers: { apikey: supabaseAnonKey },
+      signal: controller.signal,
+    });
+    clearTimeout(timer);
+    if (!res.ok) return false;
+    const settings = await res.json();
+    return Boolean(settings?.external?.google);
+  } catch {
+    return false;
+  }
+}
+
 export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
   auth: {
     detectSessionInUrl: true,
