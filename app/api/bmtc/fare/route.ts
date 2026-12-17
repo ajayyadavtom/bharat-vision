@@ -52,7 +52,7 @@ function calculateOfficialBmtcFare(routeCode: string, stageCount: number = 5, di
   }
 
   if (isVolvo) {
-    // Vajra Volvo AC Stage Slabs
+    // Vajra Volvo AC Stage Slabss
     let fare = 20;
     if (stageCount >= 13 || distanceKm > 24) fare = 90;
     else if (stageCount >= 9 || distanceKm > 18) fare = 70;
