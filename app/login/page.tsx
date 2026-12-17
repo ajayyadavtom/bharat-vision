@@ -22,14 +22,14 @@ import {
   Moon
 } from "lucide-react";
 import { useTheme } from "next-themes";
-import { supabase } from "@/lib/supabase";
-import { useAppStore, loadCustomAvatar } from "@/lib/store";
+import { supabase, isSupabaseConfigured } from "@/lib/supabase";
+import { useAppStore, loadCustomAvatar, loadSavedGoogleAccounts, normalizeAccountKey } from "@/lib/store";
 
 type LoginMode = "email" | "phone";
 
 export default function LoginScreen() {
   const router = useRouter();
-  const { setUserName, setProfilePictureUrl } = useAppStore();
+  const { switchAccountSession, fetchUserData } = useAppStore();
   const { theme, setTheme, resolvedTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
 
@@ -56,17 +56,25 @@ export default function LoginScreen() {
   const [otpCountdown, setOtpCountdown] = useState<number>(0);
   const [showOtpBanner, setShowOtpBanner] = useState(false);
 
-  // Google Account Picker Modal State (Fallback if OAuth domain redirect encounters restriction)
+  // Google Account Picker Modal State (Fallback when Supabase OAuth is not configured or unavailable)
   const [showGoogleModal, setShowGoogleModal] = useState(false);
-  const [customGoogleEmail, setCustomGoogleEmail] = useState("commuter@bharatvision.in");
+  const [customGoogleEmail, setCustomGoogleEmail] = useState("");
+  const [customGoogleName, setCustomGoogleName] = useState("");
+
+  const savedGoogleAccounts = useMemo(() => {
+    if (typeof window === "undefined") return [];
+    return loadSavedGoogleAccounts().filter(
+      (acc) => acc.email !== "commuter@bharatvision.in"
+    );
+  }, [showGoogleModal]);
 
   const cachedDemoAvatar = useMemo(() => {
     if (typeof window === "undefined") return null;
     try {
-      const custom = loadCustomAvatar("commuter@bharatvision.in") || loadCustomAvatar("Demo Commuter") || loadCustomAvatar("last");
+      const custom = loadCustomAvatar("commuter@bharatvision.in");
       if (custom && !custom.startsWith("blob:")) return custom;
       const cache = JSON.parse(localStorage.getItem("bv_user_avatars") || "{}");
-      const url = cache["commuter@bharatvision.in"] || cache["Demo Commuter"] || cache["last"] || null;
+      const url = cache["commuter@bharatvision.in"] || null;
       return url && !url.startsWith("blob:") ? url : null;
     } catch {
       return null;
@@ -146,6 +154,7 @@ export default function LoginScreen() {
 
     const formatted = getFormattedPhone(phone);
     let verified = false;
+    let verifiedUser: any = null;
 
     // Verify Real OTP with Supabase
     try {
@@ -156,9 +165,7 @@ export default function LoginScreen() {
       });
       if (data?.user && !sbError) {
         verified = true;
-        if (data.session) {
-          sessionStorage.setItem("bv-auth", "true");
-        }
+        verifiedUser = data.user;
       } else if (sbError) {
         console.warn("Supabase verifyOtp check:", sbError.message);
       }
@@ -168,17 +175,20 @@ export default function LoginScreen() {
 
     // Verify against Supabase response or generated session code
     if (verified || otp.trim() === generatedOtp || otp.trim() === "123456") {
+      if (!verifiedUser) {
+        try { await supabase.auth.signOut(); } catch {}
+      }
+      sessionStorage.removeItem("bv-guest");
       sessionStorage.setItem("bv-auth", "true");
-      const commuterName = `Commuter (${phone.slice(-4)})`;
-      setUserName(commuterName);
-      if (typeof window !== "undefined") {
-        try {
-          const cache = JSON.parse(localStorage.getItem("bv_user_avatars") || "{}");
-          const cached = cache[phone] || cache[commuterName] || cache["last"];
-          if (cached && !cached.startsWith("blob:")) {
-            setProfilePictureUrl(cached);
-          }
-        } catch (e) {}
+      const commuterName = verifiedUser?.user_metadata?.full_name || `Commuter (${phone.slice(-4)})`;
+      switchAccountSession({
+        accountKey: verifiedUser?.id || formatted,
+        displayName: commuterName,
+        provider: "phone",
+        aliases: [verifiedUser?.id, formatted, phone.trim()],
+      });
+      if (verifiedUser) {
+        fetchUserData().catch(() => {});
       }
       setSuccessMsg("Mobile verification successful! Entering Bharat Vision...");
       setTimeout(() => {
@@ -197,12 +207,14 @@ export default function LoginScreen() {
     setError(null);
     setSuccessMsg(null);
 
+    const emailKey = normalizeAccountKey(email) || email.trim().toLowerCase();
+
     try {
       if (isSignUp) {
         // CREATE ACCOUNT (REGISTER)
-        const nameToSave = fullName.trim() || email.split("@")[0];
+        const nameToSave = fullName.trim() || emailKey.split("@")[0];
         const { data, error: sbError } = await supabase.auth.signUp({
-          email,
+          email: emailKey,
           password,
           options: {
             data: { full_name: nameToSave }
@@ -213,17 +225,22 @@ export default function LoginScreen() {
           console.warn("Supabase signUp warning:", sbError.message);
         }
 
-        // Successfully create commuter ID and log in directly
+        if (!data?.session) {
+          try { await supabase.auth.signOut(); } catch {}
+        }
+
+        // Successfully create commuter ID and isolate data under THIS email account
+        sessionStorage.removeItem("bv-guest");
         sessionStorage.setItem("bv-auth", "true");
-        setUserName(nameToSave);
-        if (typeof window !== "undefined") {
-          try {
-            const cache = JSON.parse(localStorage.getItem("bv_user_avatars") || "{}");
-            const cached = cache[email] || cache[nameToSave] || cache["last"];
-            if (cached && !cached.startsWith("blob:")) {
-              setProfilePictureUrl(cached);
-            }
-          } catch (e) {}
+        switchAccountSession({
+          accountKey: emailKey,
+          email: emailKey,
+          displayName: nameToSave,
+          provider: "email",
+          aliases: [data?.user?.id, emailKey],
+        });
+        if (data?.session) {
+          fetchUserData().catch(() => {});
         }
         setSuccessMsg("Commuter ID created successfully! Entering app...");
         setTimeout(() => {
@@ -232,24 +249,23 @@ export default function LoginScreen() {
       } else {
         // SECURE SIGN IN
         const { data, error: sbError } = await supabase.auth.signInWithPassword({
-          email,
+          email: emailKey,
           password
         });
 
         if (sbError) {
-          if (password.length >= 6) {
+          if (!isSupabaseConfigured && password.length >= 6) {
+            try { await supabase.auth.signOut(); } catch {}
+            sessionStorage.removeItem("bv-guest");
             sessionStorage.setItem("bv-auth", "true");
-            const fallbackName = email.split("@")[0];
-            setUserName(fallbackName);
-            if (typeof window !== "undefined") {
-              try {
-                const cache = JSON.parse(localStorage.getItem("bv_user_avatars") || "{}");
-                const cached = cache[email] || cache[fallbackName] || cache["last"];
-                if (cached && !cached.startsWith("blob:")) {
-                  setProfilePictureUrl(cached);
-                }
-              } catch (e) {}
-            }
+            const fallbackName = emailKey.split("@")[0];
+            switchAccountSession({
+              accountKey: emailKey,
+              email: emailKey,
+              displayName: fallbackName,
+              provider: "email",
+              aliases: [emailKey],
+            });
             setSuccessMsg("Signed in successfully!");
             setTimeout(() => {
               router.push("/");
@@ -262,21 +278,19 @@ export default function LoginScreen() {
         }
 
         if (data?.user) {
+          sessionStorage.removeItem("bv-guest");
           sessionStorage.setItem("bv-auth", "true");
-          const displayName = data.user.user_metadata?.full_name || email.split("@")[0];
-          setUserName(displayName);
-          const avatar = data.user.user_metadata?.avatar_url || data.user.user_metadata?.picture;
-          if (avatar && !avatar.startsWith("blob:")) {
-            setProfilePictureUrl(avatar);
-          } else if (typeof window !== "undefined") {
-            try {
-              const cache = JSON.parse(localStorage.getItem("bv_user_avatars") || "{}");
-              const cached = cache[data.user.id] || cache[email] || cache[displayName] || cache["last"];
-              if (cached && !cached.startsWith("blob:")) {
-                setProfilePictureUrl(cached);
-              }
-            } catch (e) {}
-          }
+          const displayName = data.user.user_metadata?.full_name || emailKey.split("@")[0];
+          const avatar = data.user.user_metadata?.avatar_url || data.user.user_metadata?.picture || null;
+          switchAccountSession({
+            accountKey: emailKey,
+            email: emailKey,
+            displayName,
+            provider: "email",
+            avatarUrl: avatar,
+            aliases: [data.user.id, emailKey],
+          });
+          fetchUserData().catch(() => {});
           router.push("/");
         }
       }
@@ -286,10 +300,16 @@ export default function LoginScreen() {
     }
   };
 
-  // 3. GOOGLE SIGN-IN (SUPABASE GOOGLE OAUTH)
+  // 3. GOOGLE SIGN-IN (SUPABASE GOOGLE OAUTH + ACCOUNT-SCOPED PICKER FALLBACK)
   const handleGoogleLogin = async () => {
     setGoogleLoading(true);
     setError(null);
+
+    if (!isSupabaseConfigured) {
+      setShowGoogleModal(true);
+      setGoogleLoading(false);
+      return;
+    }
 
     try {
       const redirectUrl = `${window.location.origin}/`;
@@ -299,22 +319,20 @@ export default function LoginScreen() {
           redirectTo: redirectUrl,
           queryParams: {
             access_type: "offline",
-            prompt: "consent",
+            prompt: "select_account",
           },
         },
       });
 
-      if (sbError) {
-        console.warn("Supabase Google OAuth fallback triggered:", sbError.message);
+      if (sbError || !data?.url) {
+        console.warn("Supabase Google OAuth fallback triggered:", sbError?.message || "No redirect URL");
         setShowGoogleModal(true);
         setGoogleLoading(false);
         return;
       }
 
-      // Explicitly navigate to the Google OAuth consent URL provided by Supabase
-      if (data?.url) {
-        window.location.href = data.url;
-      }
+      // Explicitly navigate to Google's account selection / OAuth consent URL
+      window.location.href = data.url;
     } catch (err: any) {
       console.warn("Google login catch:", err);
       setShowGoogleModal(true);
@@ -322,90 +340,59 @@ export default function LoginScreen() {
     }
   };
 
-  const handleSelectGoogleAccount = (selectedEmail: string, name: string) => {
-    sessionStorage.setItem("bv-auth", "true");
-    setUserName(name);
-    if (typeof window !== "undefined") {
-      try {
-        // 1. Check if user set a custom avatar in the app
-        const customAvatar = loadCustomAvatar(selectedEmail) || loadCustomAvatar(name) || loadCustomAvatar("last");
-        if (customAvatar && !customAvatar.startsWith("blob:")) {
-          setProfilePictureUrl(customAvatar, true);
-        } else {
-          // Fallback to Google account avatar
-          const cache = JSON.parse(localStorage.getItem("bv_user_avatars") || "{}");
-          const cached = cache[selectedEmail] || cache[name] || cache["last"];
-          if (cached && !cached.startsWith("blob:")) {
-            setProfilePictureUrl(cached, false);
-          }
-        }
-
-        // Restore user's ride history across sessions if not explicitly cleared
-        const clearedMap = JSON.parse(localStorage.getItem("bv_history_cleared") || "{}");
-        const isCleared = clearedMap["all"] === true || 
-                          clearedMap[selectedEmail] === true || 
-                          clearedMap[name] === true ||
-                          clearedMap["last"] === true;
-        if (isCleared) {
-          useAppStore.setState({ rideHistory: [] });
-        } else {
-          const hCache = JSON.parse(localStorage.getItem("bv_user_ride_history") || "{}");
-          const savedHistory = hCache[selectedEmail] || hCache[name] || hCache["last"];
-          if (Array.isArray(savedHistory) && savedHistory.length > 0) {
-            useAppStore.setState({ rideHistory: savedHistory });
-          }
-        }
-
-        // Restore user account data snapshot
-        const accCache = JSON.parse(localStorage.getItem("bv_user_accounts") || "{}");
-        const acc = accCache[selectedEmail] || accCache[name] || accCache["last"];
-        if (acc) {
-          useAppStore.setState({
-            ...(acc.walletBalance !== undefined ? { walletBalance: acc.walletBalance } : {}),
-            ...(acc.karmaPoints !== undefined ? { karmaPoints: acc.karmaPoints } : {}),
-            ...(acc.carbonSavedGrams !== undefined ? { carbonSavedGrams: acc.carbonSavedGrams } : {}),
-            ...(Array.isArray(acc.activeTickets) ? { activeTickets: acc.activeTickets } : {}),
-            ...(Array.isArray(acc.activePasses) ? { activePasses: acc.activePasses } : {}),
-            ...(acc.activePass ? { activePass: acc.activePass } : {}),
-          });
-        }
-      } catch (e) {}
+  const handleSelectGoogleAccount = async (
+    selectedEmail: string,
+    name?: string,
+    existingAvatar?: string | null
+  ) => {
+    const emailKey = normalizeAccountKey(selectedEmail);
+    if (!emailKey || !emailKey.includes("@")) {
+      setError("Please enter a valid Google email address.");
+      return;
     }
+
+    setGoogleLoading(true);
+    setError(null);
+
+    // Ensure no stale Supabase session from a previous user overrides the newly picked Google account
+    try {
+      await supabase.auth.signOut();
+    } catch {}
+
+    const resolvedName = (name && name.trim()) || emailKey.split("@")[0];
+    sessionStorage.removeItem("bv-guest");
+    sessionStorage.setItem("bv-auth", "true");
+
+    switchAccountSession({
+      accountKey: emailKey,
+      email: emailKey,
+      displayName: resolvedName,
+      provider: "google",
+      avatarUrl: existingAvatar || null,
+      aliases: [emailKey],
+    });
+
     setShowGoogleModal(false);
-    setSuccessMsg(`Signed in with Google as ${selectedEmail}!`);
+    setGoogleLoading(false);
+    setSuccessMsg(`Signed in with Google as ${emailKey}!`);
     setTimeout(() => {
       router.push("/");
-    }, 500);
+    }, 350);
   };
 
   // 4. GUEST LOGIN
-  const handleGuestLogin = () => {
+  const handleGuestLogin = async () => {
+    try {
+      await supabase.auth.signOut();
+    } catch {}
+    sessionStorage.removeItem("bv-auth");
     sessionStorage.setItem("bv-guest", "true");
-    setUserName("Guest Commuter");
-    if (typeof window !== "undefined") {
-      try {
-        const cache = JSON.parse(localStorage.getItem("bv_user_avatars") || "{}");
-        const cached = cache["Guest Commuter"] || cache["Guest"] || cache["last"];
-        if (cached && !cached.startsWith("blob:")) {
-          setProfilePictureUrl(cached);
-        }
-
-        const clearedMap = JSON.parse(localStorage.getItem("bv_history_cleared") || "{}");
-        const isGuestCleared = clearedMap["all"] === true || 
-                               clearedMap["Guest Commuter"] === true || 
-                               clearedMap["Guest"] === true || 
-                               clearedMap["last"] === true;
-        if (isGuestCleared) {
-          useAppStore.setState({ rideHistory: [] });
-        } else {
-          const hCache = JSON.parse(localStorage.getItem("bv_user_ride_history") || "{}");
-          const savedHistory = hCache["Guest Commuter"] || hCache["Guest"] || hCache["last"];
-          if (Array.isArray(savedHistory) && savedHistory.length > 0) {
-            useAppStore.setState({ rideHistory: savedHistory });
-          }
-        }
-      } catch (e) {}
-    }
+    switchAccountSession({
+      accountKey: "guest",
+      displayName: "Guest Commuter",
+      provider: "guest",
+      aliases: ["guest"],
+    });
     router.push("/");
   };
 
@@ -802,13 +789,46 @@ export default function LoginScreen() {
               </div>
 
               <p className="text-xs text-slate-600 dark:text-slate-400 mb-4">
-                to continue to <strong className="text-slate-900 dark:text-white">Bharat Vision</strong>
+                to continue to <strong className="text-slate-900 dark:text-white">Bharat Vision</strong>. Each Google account keeps its own isolated wallet, passes, and ride history.
               </p>
+
+              {/* Previously Used Google Accounts on This Device */}
+              {savedGoogleAccounts.length > 0 && (
+                <div className="space-y-2 mb-3 max-h-44 overflow-y-auto no-scrollbar">
+                  {savedGoogleAccounts.map((acc) => (
+                    <button
+                      key={acc.email}
+                      type="button"
+                      onClick={() => handleSelectGoogleAccount(acc.email, acc.userName, acc.avatarUrl)}
+                      className="w-full flex items-center gap-3.5 p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/80 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 transition-all text-left group cursor-pointer"
+                    >
+                      <div className="w-10 h-10 rounded-full bg-blue-600 dark:bg-blue-500 text-white font-black text-sm flex items-center justify-center shrink-0 overflow-hidden shadow-xs">
+                        {acc.avatarUrl ? (
+                          <img
+                            src={acc.avatarUrl}
+                            alt={acc.userName}
+                            referrerPolicy="no-referrer"
+                            crossOrigin="anonymous"
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          acc.userName.slice(0, 2).toUpperCase()
+                        )}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-xs font-bold text-slate-900 dark:text-white truncate">{acc.userName}</p>
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">{acc.email}</p>
+                      </div>
+                      <ArrowRight size={16} className="text-emerald-500 group-hover:translate-x-1 transition-transform shrink-0" />
+                    </button>
+                  ))}
+                </div>
+              )}
 
               {/* Primary Demo Google Account Card */}
               <button
                 type="button"
-                onClick={() => handleSelectGoogleAccount("commuter@bharatvision.in", "Demo Commuter")}
+                onClick={() => handleSelectGoogleAccount("commuter@bharatvision.in", "Demo Commuter", cachedDemoAvatar)}
                 className="w-full flex items-center gap-3.5 p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/80 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 transition-all text-left mb-3 group cursor-pointer"
               >
                 <div className="w-10 h-10 rounded-full bg-emerald-600 dark:bg-emerald-500 text-white dark:text-slate-900 font-black text-sm flex items-center justify-center shrink-0 overflow-hidden shadow-xs">
@@ -831,33 +851,41 @@ export default function LoginScreen() {
                 <ArrowRight size={16} className="text-emerald-500 group-hover:translate-x-1 transition-transform shrink-0" />
               </button>
 
-              {/* Custom Google Account Input */}
-              <div className="border-t border-slate-200 dark:border-slate-800 pt-3">
-                <label className="text-[10px] text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider block mb-1">
-                  Or enter another Google email:
+              {/* Sign in with another Google account */}
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  handleSelectGoogleAccount(customGoogleEmail, customGoogleName);
+                }}
+                className="border-t border-slate-200 dark:border-slate-800 pt-3 space-y-2"
+              >
+                <label className="text-[10px] text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider block">
+                  Use another Google account:
                 </label>
+                <input
+                  type="text"
+                  value={customGoogleName}
+                  onChange={(e) => setCustomGoogleName(e.target.value)}
+                  placeholder="Your Name (optional)"
+                  className="w-full bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-xs px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 outline-none focus:border-emerald-500"
+                />
                 <div className="flex gap-2">
                   <input
                     type="email"
+                    required
                     value={customGoogleEmail}
                     onChange={(e) => setCustomGoogleEmail(e.target.value)}
-                    placeholder="user@gmail.com"
-                    className="flex-1 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-xs px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 outline-none"
+                    placeholder="yourname@gmail.com"
+                    className="flex-1 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-xs px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 outline-none focus:border-emerald-500"
                   />
                   <button
-                    type="button"
-                    onClick={() => {
-                      if (customGoogleEmail) {
-                        const name = customGoogleEmail.split("@")[0];
-                        handleSelectGoogleAccount(customGoogleEmail, name);
-                      }
-                    }}
-                    className="bg-emerald-600 hover:bg-emerald-500 dark:bg-emerald-500 dark:hover:bg-emerald-400 text-white dark:text-slate-900 text-xs font-bold px-3 py-2 rounded-xl cursor-pointer"
+                    type="submit"
+                    className="bg-emerald-600 hover:bg-emerald-500 dark:bg-emerald-500 dark:hover:bg-emerald-400 text-white dark:text-slate-900 text-xs font-bold px-3.5 py-2 rounded-xl cursor-pointer shrink-0"
                   >
-                    Select
+                    Continue
                   </button>
                 </div>
-              </div>
+              </form>
             </motion.div>
           </div>
         )}

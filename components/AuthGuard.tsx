@@ -5,7 +5,9 @@ import { useRouter, usePathname } from "next/navigation";
 import { Zap, Loader2 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { supabase } from "@/lib/supabase";
-import { useAppStore, loadCustomAvatar } from "@/lib/store";
+import { useAppStore, normalizeAccountKey } from "@/lib/store";
+
+let lastHydratedUserId: string | null = null;
 
 const safeGetStorage = (storage: "session" | "local", key: string): string | null => {
   if (typeof window === "undefined") return null;
@@ -42,7 +44,6 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
   const [isAuthorized, setIsAuthorized] = useState(false);
   const [showSplash, setShowSplash] = useState(true);
   const [redirectingToLogin, setRedirectingToLogin] = useState(false);
-  const { setUserName, setProfilePictureUrl } = useAppStore();
 
   useEffect(() => {
     // If already on the login page, allow rendering immediately
@@ -56,92 +57,51 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
     let isCancelled = false;
 
     const hydrateUserSession = (userObj: any, displayName: string) => {
-      setUserName(displayName);
+      const emailKey = normalizeAccountKey(userObj.email);
+      const phoneKey = normalizeAccountKey(userObj.phone);
+      const primaryKey = emailKey || normalizeAccountKey(userObj.id) || phoneKey || "commuter";
+      const rawProvider = userObj.app_metadata?.provider;
+      const provider =
+        rawProvider === "google"
+          ? "google"
+          : rawProvider === "phone"
+            ? "phone"
+            : "email";
 
-      // Check if user has an explicit custom avatar changed in the app
-      const userKey = userObj.email || userObj.id || displayName;
-      const customAvatar =
-        loadCustomAvatar(userKey) ||
-        (userObj.user_metadata?.custom_avatar_url &&
-        !userObj.user_metadata.custom_avatar_url.startsWith("blob:")
-          ? userObj.user_metadata.custom_avatar_url
-          : null) ||
-        loadCustomAvatar("last");
-
-      if (customAvatar && !customAvatar.startsWith("blob:")) {
-        setProfilePictureUrl(customAvatar, true);
-      } else {
-        let avatar = userObj.user_metadata?.avatar_url || userObj.user_metadata?.picture;
-        if (!avatar && Array.isArray(userObj.identities)) {
-          for (const identity of userObj.identities) {
-            const idData = identity.identity_data;
-            if (
-              idData?.avatar_url &&
-              typeof idData.avatar_url === "string" &&
-              !idData.avatar_url.startsWith("blob:")
-            ) {
-              avatar = idData.avatar_url;
-              break;
-            }
-            if (
-              idData?.picture &&
-              typeof idData.picture === "string" &&
-              !idData.picture.startsWith("blob:")
-            ) {
-              avatar = idData.picture;
-              break;
-            }
+      let oauthAvatar: string | null = null;
+      if (userObj.user_metadata?.avatar_url && !userObj.user_metadata.avatar_url.startsWith("blob:")) {
+        oauthAvatar = userObj.user_metadata.avatar_url;
+      } else if (userObj.user_metadata?.picture && !userObj.user_metadata.picture.startsWith("blob:")) {
+        oauthAvatar = userObj.user_metadata.picture;
+      } else if (Array.isArray(userObj.identities)) {
+        for (const identity of userObj.identities) {
+          const idData = identity.identity_data;
+          if (idData?.avatar_url && typeof idData.avatar_url === "string" && !idData.avatar_url.startsWith("blob:")) {
+            oauthAvatar = idData.avatar_url;
+            break;
           }
-        }
-
-        if (avatar && !avatar.startsWith("blob:")) {
-          setProfilePictureUrl(avatar, false);
-          try {
-            const cache = JSON.parse(safeGetStorage("local", "bv_user_avatars") || "{}");
-            cache[userObj.id] = avatar;
-            if (userObj.email) cache[userObj.email] = avatar;
-            if (displayName) cache[displayName] = avatar;
-            cache["last"] = avatar;
-            safeSetStorage("local", "bv_user_avatars", JSON.stringify(cache));
-          } catch {}
-        } else {
-          try {
-            const cache = JSON.parse(safeGetStorage("local", "bv_user_avatars") || "{}");
-            const cached =
-              cache[userObj.id] ||
-              (userObj.email ? cache[userObj.email] : null) ||
-              cache[displayName] ||
-              cache["last"];
-            if (cached && !cached.startsWith("blob:")) {
-              setProfilePictureUrl(cached, false);
-            }
-          } catch {}
+          if (idData?.picture && typeof idData.picture === "string" && !idData.picture.startsWith("blob:")) {
+            oauthAvatar = idData.picture;
+            break;
+          }
         }
       }
 
-      // Restore durable ride history if available and not explicitly cleared
-      try {
-        const clearedMap = JSON.parse(safeGetStorage("local", "bv_history_cleared") || "{}");
-        const isCleared =
-          clearedMap["all"] === true ||
-          clearedMap[userObj.id] === true ||
-          (userObj.email && clearedMap[userObj.email] === true) ||
-          clearedMap[displayName] === true ||
-          clearedMap["last"] === true;
-        if (isCleared) {
-          useAppStore.setState({ rideHistory: [] });
-        } else {
-          const hCache = JSON.parse(safeGetStorage("local", "bv_user_ride_history") || "{}");
-          const savedH =
-            hCache[userObj.id] ||
-            (userObj.email ? hCache[userObj.email] : null) ||
-            hCache[displayName] ||
-            hCache["last"];
-          if (Array.isArray(savedH) && savedH.length > 0) {
-            useAppStore.setState({ rideHistory: savedH });
-          }
-        }
-      } catch {}
+      const storeState = useAppStore.getState();
+      const aliases = [primaryKey, emailKey, userObj.id, phoneKey].filter(Boolean) as string[];
+      storeState.switchAccountSession({
+        accountKey: primaryKey,
+        email: emailKey,
+        displayName,
+        provider,
+        avatarUrl: oauthAvatar,
+        aliases,
+      });
+
+      if (lastHydratedUserId !== userObj.id || !storeState.isInitialized) {
+        lastHydratedUserId = userObj.id;
+        storeState.fetchUserData().catch(() => {});
+      }
     };
 
     const getSessionWithTimeout = async (timeoutMs = 2500) => {
@@ -160,16 +120,51 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
     const checkAuth = async () => {
       if (isCancelled) return;
 
-      // 1. Check fast local/session auth markers first so returning users never wait on network
+      // 1. Check OAuth redirect tokens FIRST so returning from Google OAuth always switches to that Google account
+      if (typeof window !== "undefined") {
+        const hash = window.location.hash || "";
+        const search = window.location.search || "";
+        if (
+          hash.includes("access_token") ||
+          search.includes("code=") ||
+          hash.includes("refresh_token")
+        ) {
+          for (let attempt = 0; attempt < 6; attempt++) {
+            const { data } = await getSessionWithTimeout(2000);
+            if (isCancelled) return;
+            if (data?.session?.user) {
+              safeRemoveStorage("session", "bv-guest");
+              safeSetStorage("session", "bv-auth", "true");
+              const userObj = data.session.user;
+              const displayName =
+                userObj.user_metadata?.full_name ||
+                userObj.user_metadata?.name ||
+                (userObj.email ? userObj.email.split("@")[0] : "Commuter");
+              hydrateUserSession(userObj, displayName);
+              try {
+                window.history.replaceState({}, document.title, window.location.pathname);
+              } catch {}
+              setIsAuthorized(true);
+              setShowSplash(false);
+              return;
+            }
+            await new Promise((r) => setTimeout(r, 250));
+          }
+        }
+      }
+
+      // 2. Check fast local/session auth markers so returning users never wait on network
       const isSessionAuth =
         safeGetStorage("session", "bv-auth") || safeGetStorage("session", "bv-guest");
       if (isSessionAuth) {
         if (!isCancelled) {
           setIsAuthorized(true);
         }
-        // Still hydrate Supabase profile silently if available
+        // Still hydrate Supabase profile silently if available so active Google session takes priority
         getSessionWithTimeout(2000).then(({ data }) => {
           if (!isCancelled && data?.session?.user) {
+            safeRemoveStorage("session", "bv-guest");
+            safeSetStorage("session", "bv-auth", "true");
             const userObj = data.session.user;
             const displayName =
               userObj.user_metadata?.full_name ||
@@ -181,55 +176,45 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
         return;
       }
 
-      // 2. Check persistent local storage from Zustand
+      // 3. Check persistent local storage from Zustand
       try {
         const localStore = safeGetStorage("local", "bharat-vision-storage");
         if (localStore) {
           const parsed = JSON.parse(localStore);
-          if (parsed?.state?.userName && parsed.state.userName !== "Guest") {
-            safeSetStorage("session", "bv-auth", "true");
+          const storedKey = parsed?.state?.accountKey;
+          const storedName = parsed?.state?.userName;
+          if (storedKey || (storedName && storedName !== "Guest")) {
+            if (storedKey === "guest") {
+              safeSetStorage("session", "bv-guest", "true");
+            } else {
+              safeSetStorage("session", "bv-auth", "true");
+            }
             if (!isCancelled) {
               setIsAuthorized(true);
             }
+            getSessionWithTimeout(2000).then(({ data }) => {
+              if (!isCancelled && data?.session?.user) {
+                safeRemoveStorage("session", "bv-guest");
+                safeSetStorage("session", "bv-auth", "true");
+                const userObj = data.session.user;
+                const displayName =
+                  userObj.user_metadata?.full_name ||
+                  userObj.user_metadata?.name ||
+                  (userObj.email ? userObj.email.split("@")[0] : "Commuter");
+                hydrateUserSession(userObj, displayName);
+              }
+            });
             return;
           }
         }
       } catch {}
-
-      // 3. Check if OAuth redirect tokens exist in URL hash or query params
-      if (typeof window !== "undefined") {
-        const hash = window.location.hash || "";
-        const search = window.location.search || "";
-        if (
-          hash.includes("access_token") ||
-          search.includes("code") ||
-          hash.includes("refresh_token")
-        ) {
-          for (let attempt = 0; attempt < 4; attempt++) {
-            const { data } = await getSessionWithTimeout(2000);
-            if (isCancelled) return;
-            if (data?.session?.user) {
-              safeSetStorage("session", "bv-auth", "true");
-              const userObj = data.session.user;
-              const displayName =
-                userObj.user_metadata?.full_name ||
-                userObj.user_metadata?.name ||
-                (userObj.email ? userObj.email.split("@")[0] : "Commuter");
-              hydrateUserSession(userObj, displayName);
-              setIsAuthorized(true);
-              setShowSplash(false);
-              return;
-            }
-            await new Promise((r) => setTimeout(r, 250));
-          }
-        }
-      }
 
       // 4. Check active Supabase session with strict 2.5s timeout so offline/blocked networks never hang
       const { data } = await getSessionWithTimeout(2500);
       if (isCancelled) return;
 
       if (data?.session?.user) {
+        safeRemoveStorage("session", "bv-guest");
         safeSetStorage("session", "bv-auth", "true");
         const userObj = data.session.user;
         const displayName =
@@ -259,6 +244,7 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
     try {
       const { data: authListener } = supabase.auth.onAuthStateChange((event, session) => {
         if (session?.user) {
+          safeRemoveStorage("session", "bv-guest");
           safeSetStorage("session", "bv-auth", "true");
           const userObj = session.user;
           const displayName =
@@ -270,6 +256,7 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
           setShowSplash(false);
           setRedirectingToLogin(false);
         } else if (event === "SIGNED_OUT") {
+          lastHydratedUserId = null;
           safeRemoveStorage("session", "bv-auth");
           safeRemoveStorage("session", "bv-guest");
           if (pathname !== "/login") {
@@ -306,7 +293,7 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
       isCancelled = true;
       authSubscription?.unsubscribe();
     };
-  }, [pathname, router, setUserName, setProfilePictureUrl]);
+  }, [pathname, router]);
 
   if (showSplash && pathname === "/") {
     return (

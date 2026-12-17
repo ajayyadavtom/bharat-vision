@@ -33,7 +33,7 @@ import {
   Trash2
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
-import { useAppStore, persistCustomAvatar, clearDurableRideHistory } from "@/lib/store";
+import { useAppStore, persistCustomAvatar, persistDurableRideHistory, saveAccountSnapshot, normalizeAccountKey } from "@/lib/store";
 import { notify, confirmAction } from "@/components/AppFeedback";
 import { 
   getNotificationPermission, 
@@ -266,75 +266,66 @@ export default function SettingsScreen() {
   };
 
   const handleLogout = async () => {
-    // 1. Preserve active profile picture, ride history, and user account state in durable caches
+    // 1. Preserve active profile picture, ride history, and full account state under THIS account's own keys only (no "last" cross-leak)
     if (typeof window !== "undefined") {
       try {
         const state = useAppStore.getState();
-        const userIdentifier = state.userName || "last";
 
-        // Fetch session info if available to key by email/userId
+        // Fetch session info if available to key strictly by email/userId
         let sessionUser: any = null;
         try {
           const { data } = await supabase.auth.getSession();
           sessionUser = data.session?.user || null;
         } catch {}
 
-        // Preserve profile picture
+        const primaryKey =
+          normalizeAccountKey(state.accountKey) ||
+          normalizeAccountKey(sessionUser?.email) ||
+          normalizeAccountKey(sessionUser?.id) ||
+          (state.userName && state.userName !== "Guest" ? normalizeAccountKey(state.userName) : "guest") ||
+          "guest";
+
+        const accountKeys = Array.from(
+          new Set(
+            [
+              primaryKey,
+              normalizeAccountKey(state.accountEmail),
+              normalizeAccountKey(sessionUser?.email),
+              sessionUser?.id,
+              ...(state.accountAliases || []),
+            ].filter(Boolean) as string[]
+          )
+        );
+
+        // Preserve profile picture strictly under this user's own keys
         if (state.profilePictureUrl && !state.profilePictureUrl.startsWith("blob:")) {
           const avatarCache = JSON.parse(localStorage.getItem("bv_user_avatars") || "{}");
-          avatarCache["last"] = state.profilePictureUrl;
-          if (state.userName) avatarCache[state.userName] = state.profilePictureUrl;
-          if (sessionUser?.email) avatarCache[sessionUser.email] = state.profilePictureUrl;
-          if (sessionUser?.id) avatarCache[sessionUser.id] = state.profilePictureUrl;
+          for (const k of accountKeys) {
+            avatarCache[k] = state.profilePictureUrl;
+          }
           localStorage.setItem("bv_user_avatars", JSON.stringify(avatarCache));
 
-          // Also preserve custom avatar if this is an app-customized image
           if (state.isCustomAvatar || state.profilePictureUrl.startsWith("data:image/")) {
-            persistCustomAvatar(state.profilePictureUrl, state.userName);
-            if (sessionUser?.email) persistCustomAvatar(state.profilePictureUrl, sessionUser.email);
-            if (sessionUser?.id) persistCustomAvatar(state.profilePictureUrl, sessionUser.id);
+            for (const k of accountKeys) {
+              persistCustomAvatar(state.profilePictureUrl, k);
+            }
           }
         }
 
-        // Preserve ride history only if not explicitly cleared
+        // Preserve ride history strictly under this user's own keys
         const clearedMap = JSON.parse(localStorage.getItem("bv_history_cleared") || "{}");
-        const isHistoryCleared = clearedMap["all"] === true ||
-                                 clearedMap[userIdentifier] === true ||
-                                 (sessionUser?.email ? clearedMap[sessionUser.email] === true : false) ||
-                                 (sessionUser?.id ? clearedMap[sessionUser.id] === true : false);
+        const isHistoryCleared =
+          clearedMap["all"] === true ||
+          accountKeys.some((k) => clearedMap[k] === true);
 
         if (!isHistoryCleared && state.rideHistory && state.rideHistory.length > 0) {
-          const historyCache = JSON.parse(localStorage.getItem("bv_user_ride_history") || "{}");
-          historyCache["last"] = state.rideHistory;
-          if (state.userName) historyCache[state.userName] = state.rideHistory;
-          if (sessionUser?.email) historyCache[sessionUser.email] = state.rideHistory;
-          if (sessionUser?.id) historyCache[sessionUser.id] = state.rideHistory;
-          localStorage.setItem("bv_user_ride_history", JSON.stringify(historyCache));
-        } else if (isHistoryCleared || !state.rideHistory || state.rideHistory.length === 0) {
-          const historyCache = JSON.parse(localStorage.getItem("bv_user_ride_history") || "{}");
-          historyCache["last"] = [];
-          if (state.userName) historyCache[state.userName] = [];
-          if (sessionUser?.email) historyCache[sessionUser.email] = [];
-          if (sessionUser?.id) historyCache[sessionUser.id] = [];
-          localStorage.setItem("bv_user_ride_history", JSON.stringify(historyCache));
+          for (const k of accountKeys) {
+            persistDurableRideHistory(state.rideHistory, k);
+          }
         }
 
-        // Preserve account snapshot
-        const accountsCache = JSON.parse(localStorage.getItem("bv_user_accounts") || "{}");
-        const accountPayload = {
-          userName: state.userName,
-          profilePictureUrl: state.profilePictureUrl,
-          rideHistory: state.rideHistory,
-          walletBalance: state.walletBalance,
-          karmaPoints: state.karmaPoints,
-          carbonSavedGrams: state.carbonSavedGrams,
-          activeTickets: state.activeTickets,
-          activePasses: state.activePasses,
-        };
-        accountsCache[userIdentifier] = accountPayload;
-        accountsCache["last"] = accountPayload;
-        if (sessionUser?.email) accountsCache[sessionUser.email] = accountPayload;
-        localStorage.setItem("bv_user_accounts", JSON.stringify(accountsCache));
+        // Save full account snapshot under accountKeys
+        saveAccountSnapshot(accountKeys, state);
       } catch (e) {
         console.warn("Logout backup notice:", e);
       }
@@ -343,23 +334,14 @@ export default function SettingsScreen() {
     // 2. Clear session auth flags without wiping durable multi-account data
     sessionStorage.clear();
 
-    // 3. Reset active session state in store
-    useAppStore.setState({
-      userName: "Guest",
-      profilePictureUrl: null,
-      isCustomAvatar: false,
-      bookedRide: null,
-      rideHistory: [],
-      activeTickets: [],
-      activePasses: [],
-      activePass: null
-    });
-    
+    // 3. Reset all account-scoped state in store so next Google/Email login starts isolated
+    useAppStore.getState().resetAccountSession();
+
     // 4. Sign out from Supabase securely
     try {
       await supabase.auth.signOut();
     } catch (e) {}
-    
+
     // 5. Redirect to login
     router.replace("/login");
   };
@@ -1047,24 +1029,14 @@ export default function SettingsScreen() {
                           tone: "danger",
                         });
                         if (!confirmed) return;
-                        clearDurableRideHistory(["last", "Guest"]);
                         localStorage.removeItem("bharat-vision-storage");
                         localStorage.removeItem("bv_user_accounts");
                         localStorage.removeItem("bv_user_avatars");
                         localStorage.removeItem("bv_custom_avatars");
+                        localStorage.removeItem("bv_user_ride_history");
+                        localStorage.removeItem("bv_history_cleared");
                         sessionStorage.clear();
-                        useAppStore.setState({
-                          userName: "Guest",
-                          profilePictureUrl: null,
-                          isCustomAvatar: false,
-                          bookedRide: null,
-                          rideHistory: [],
-                          activeTickets: [],
-                          activePasses: [],
-                          activePass: null,
-                          isStudentVerified: false,
-                          studentDetails: null,
-                        });
+                        useAppStore.getState().resetAccountSession({ wipeCurrentAccount: true });
                         try {
                           await supabase.auth.signOut();
                         } catch {}

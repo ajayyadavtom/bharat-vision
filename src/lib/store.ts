@@ -72,6 +72,29 @@ export interface TransitTicketRecord {
   expiryTimestamp?: number;
 }
 
+export type AuthProviderType = "google" | "email" | "phone" | "guest";
+
+export const normalizeAccountKey = (key?: string | null): string | null => {
+  if (!key || typeof key !== "string") return null;
+  const trimmed = key.trim();
+  if (!trimmed) return null;
+  if (trimmed.includes("@")) return trimmed.toLowerCase();
+  return trimmed;
+};
+
+const getUniqueAccountKeys = (keys: (string | null | undefined)[]): string[] => {
+  const result: string[] = [];
+  const seen = new Set<string>();
+  for (const k of keys) {
+    const norm = normalizeAccountKey(k);
+    if (norm && norm !== "last" && !seen.has(norm)) {
+      seen.add(norm);
+      result.push(norm);
+    }
+  }
+  return result;
+};
+
 // Durable multi-account persistent storage helpers
 export const isHistoryCleared = (accountKey?: string | null): boolean => {
   if (typeof window === "undefined") return false;
@@ -80,6 +103,8 @@ export const isHistoryCleared = (accountKey?: string | null): boolean => {
     if (!raw) return false;
     const map = JSON.parse(raw);
     if (map["all"] === true) return true;
+    const norm = normalizeAccountKey(accountKey);
+    if (norm && map[norm] === true) return true;
     if (accountKey && map[accountKey] === true) return true;
     return false;
   } catch {
@@ -92,19 +117,19 @@ export const setHistoryClearedFlag = (accountKeys: (string | null | undefined)[]
   try {
     const raw = localStorage.getItem("bv_history_cleared");
     const map = raw ? JSON.parse(raw) : {};
-    for (const key of accountKeys) {
+    for (const rawKey of accountKeys) {
+      const key = normalizeAccountKey(rawKey);
       if (key) {
         if (cleared) {
           map[key] = true;
+          if (rawKey && rawKey !== key) map[rawKey] = true;
         } else {
           delete map[key];
+          if (rawKey) delete map[rawKey];
         }
       }
     }
-    if (cleared) {
-      map["last"] = true;
-    } else {
-      delete map["last"];
+    if (!cleared) {
       delete map["all"];
     }
     localStorage.setItem("bv_history_cleared", JSON.stringify(map));
@@ -116,15 +141,16 @@ export const setHistoryClearedFlag = (accountKeys: (string | null | undefined)[]
 export const persistDurableRideHistory = (history: TransitTicketRecord[], accountKey?: string | null) => {
   if (typeof window === "undefined" || !Array.isArray(history)) return;
   try {
+    const norm = normalizeAccountKey(accountKey) || "guest";
     const raw = localStorage.getItem("bv_user_ride_history");
     const cache = raw ? JSON.parse(raw) : {};
-    cache["last"] = history;
-    if (accountKey) {
+    cache[norm] = history;
+    if (accountKey && accountKey !== norm) {
       cache[accountKey] = history;
     }
     localStorage.setItem("bv_user_ride_history", JSON.stringify(cache));
     if (history.length > 0) {
-      setHistoryClearedFlag([accountKey, "last"], false);
+      setHistoryClearedFlag([norm, accountKey], false);
     }
   } catch (e) {
     console.warn("Failed to persist durable ride history:", e);
@@ -133,14 +159,16 @@ export const persistDurableRideHistory = (history: TransitTicketRecord[], accoun
 
 export const loadDurableRideHistory = (accountKey?: string | null): TransitTicketRecord[] | null => {
   if (typeof window === "undefined") return null;
-  if (isHistoryCleared(accountKey) || (accountKey === "last" && isHistoryCleared("last"))) {
+  const norm = normalizeAccountKey(accountKey);
+  if (!norm) return null;
+  if (isHistoryCleared(norm)) {
     return [];
   }
   try {
     const raw = localStorage.getItem("bv_user_ride_history");
     if (!raw) return null;
     const cache = JSON.parse(raw);
-    const candidate = (accountKey && cache[accountKey]) || cache["last"] || null;
+    const candidate = cache[norm] || (accountKey ? cache[accountKey] : null) || null;
     if (Array.isArray(candidate) && candidate.length > 0) {
       return candidate;
     }
@@ -151,8 +179,9 @@ export const loadDurableRideHistory = (accountKey?: string | null): TransitTicke
 export const clearDurableRideHistory = (accountKeys?: string | string[] | null) => {
   if (typeof window === "undefined") return;
   try {
-    const keys = Array.isArray(accountKeys) ? accountKeys : accountKeys ? [accountKeys] : [];
-    keys.push("last");
+    const rawKeys = Array.isArray(accountKeys) ? accountKeys : accountKeys ? [accountKeys] : [];
+    const keys = getUniqueAccountKeys(rawKeys);
+    if (rawKeys.includes("last")) keys.push("last");
     setHistoryClearedFlag(keys, true);
 
     const raw = localStorage.getItem("bv_user_ride_history");
@@ -160,7 +189,6 @@ export const clearDurableRideHistory = (accountKeys?: string | string[] | null) 
     for (const k of keys) {
       cache[k] = [];
     }
-    cache["last"] = [];
     localStorage.setItem("bv_user_ride_history", JSON.stringify(cache));
 
     // Also clear from accounts cache
@@ -172,9 +200,6 @@ export const clearDurableRideHistory = (accountKeys?: string | string[] | null) 
           accCache[k].rideHistory = [];
         }
       }
-      if (accCache["last"]) {
-        accCache["last"].rideHistory = [];
-      }
       localStorage.setItem("bv_user_accounts", JSON.stringify(accCache));
     }
   } catch (e) {
@@ -185,15 +210,17 @@ export const clearDurableRideHistory = (accountKeys?: string | string[] | null) 
 // Durable custom avatar persistent storage (stores app-uploaded profile pictures distinctly from Google OAuth defaults)
 export const persistCustomAvatar = (avatarUrl: string | null, accountKey?: string | null) => {
   if (typeof window === "undefined") return;
+  const norm = normalizeAccountKey(accountKey);
+  if (!norm || norm === "last") return;
   try {
     const raw = localStorage.getItem("bv_custom_avatars");
     const cache = raw ? JSON.parse(raw) : {};
     if (avatarUrl && !avatarUrl.startsWith("blob:")) {
-      cache["last"] = avatarUrl;
-      if (accountKey) cache[accountKey] = avatarUrl;
+      cache[norm] = avatarUrl;
+      if (accountKey && accountKey !== norm) cache[accountKey] = avatarUrl;
     } else if (avatarUrl === null) {
+      delete cache[norm];
       if (accountKey) delete cache[accountKey];
-      delete cache["last"];
     }
     localStorage.setItem("bv_custom_avatars", JSON.stringify(cache));
   } catch (e) {
@@ -203,22 +230,24 @@ export const persistCustomAvatar = (avatarUrl: string | null, accountKey?: strin
 
 export const loadCustomAvatar = (accountKey?: string | null): string | null => {
   if (typeof window === "undefined") return null;
+  const norm = normalizeAccountKey(accountKey);
+  if (!norm) return null;
   try {
     const raw = localStorage.getItem("bv_custom_avatars");
     if (raw) {
       const cache = JSON.parse(raw);
-      const candidate = (accountKey && cache[accountKey]) || cache["last"] || null;
+      const candidate = cache[norm] || (accountKey ? cache[accountKey] : null) || null;
       if (typeof candidate === "string" && candidate && !candidate.startsWith("blob:")) {
         return candidate;
       }
     }
-    // Backward compatibility: Also check bv_user_avatars for custom data:image/ uploads
+    // Backward compatibility: Also check bv_user_avatars for custom data:image/ uploads for THIS account only
     const rawAvatars = localStorage.getItem("bv_user_avatars");
     if (rawAvatars) {
       const aCache = JSON.parse(rawAvatars);
-      const candidate = (accountKey && aCache[accountKey]) || aCache["last"] || null;
+      const candidate = aCache[norm] || (accountKey ? aCache[accountKey] : null) || null;
       if (typeof candidate === "string" && candidate.startsWith("data:image/")) {
-        persistCustomAvatar(candidate, accountKey);
+        persistCustomAvatar(candidate, norm);
         return candidate;
       }
     }
@@ -255,7 +284,239 @@ export interface AppUserLocation {
   timestamp: number;
 }
 
+export const DEFAULT_NCMC_CARD: NcmcCardInfo = {
+  cardNumber: "",
+  cardHolder: "",
+  expiryDate: "",
+  issuingBank: "State Bank of India (SBI)",
+  cardBalance: 0,
+  isLinked: false,
+  autoTopUp: true,
+  cardNickName: "Primary NCMC Transit Card",
+  lastSyncedAt: null,
+};
+
+export const DEFAULT_EMERGENCY_CONTACTS: EmergencyContact[] = [
+  { id: "default-1", name: "Family Guardian", phone: "9876543210", relation: "Family" },
+  { id: "default-2", name: "Women Helpline", phone: "1091", relation: "Safety Helpline" },
+];
+
+export interface AccountSnapshot {
+  accountKey: string;
+  accountEmail: string | null;
+  authProvider: AuthProviderType | null;
+  accountAliases: string[];
+  userName: string;
+  profilePictureUrl: string | null;
+  isCustomAvatar: boolean;
+  walletBalance: number;
+  karmaPoints: number;
+  carbonSavedGrams: number;
+  bookedRide: any | null;
+  rideHistory: TransitTicketRecord[];
+  activePass: UserPass | null;
+  activePasses: UserPass[];
+  activeTickets: TransitTicketRecord[];
+  ncmcCard: NcmcCardInfo;
+  isStudentVerified: boolean;
+  studentDetails: StudentVerificationDetails | null;
+  emergencyContacts: EmergencyContact[];
+  chatMessages: ChatMessage[];
+  chatSessions: ChatSession[];
+  activeChatId: string | null;
+  updatedAt: number;
+}
+
+export interface SwitchAccountPayload {
+  accountKey: string;
+  email?: string | null;
+  displayName?: string | null;
+  provider?: AuthProviderType | null;
+  avatarUrl?: string | null;
+  aliases?: (string | null | undefined)[];
+}
+
+const getFreshAccountDefaults = () => ({
+  userName: "Guest",
+  profilePictureUrl: null as string | null,
+  isCustomAvatar: false,
+  walletBalance: 0,
+  karmaPoints: 0,
+  carbonSavedGrams: 0,
+  bookedRide: null as any | null,
+  rideHistory: [] as TransitTicketRecord[],
+  activePass: null as UserPass | null,
+  activePasses: [] as UserPass[],
+  activeTickets: [] as TransitTicketRecord[],
+  ncmcCard: { ...DEFAULT_NCMC_CARD },
+  isStudentVerified: false,
+  studentDetails: null as StudentVerificationDetails | null,
+  emergencyContacts: DEFAULT_EMERGENCY_CONTACTS.map((c) => ({ ...c })),
+  chatMessages: [] as ChatMessage[],
+  chatSessions: [] as ChatSession[],
+  activeChatId: null as string | null,
+});
+
+export const saveAccountSnapshot = (
+  keys: (string | null | undefined)[],
+  state: Pick<
+    AppState,
+    | "accountKey"
+    | "accountEmail"
+    | "authProvider"
+    | "accountAliases"
+    | "userName"
+    | "profilePictureUrl"
+    | "isCustomAvatar"
+    | "walletBalance"
+    | "karmaPoints"
+    | "carbonSavedGrams"
+    | "bookedRide"
+    | "rideHistory"
+    | "activePass"
+    | "activePasses"
+    | "activeTickets"
+    | "ncmcCard"
+    | "isStudentVerified"
+    | "studentDetails"
+    | "emergencyContacts"
+    | "chatMessages"
+    | "chatSessions"
+    | "activeChatId"
+  >
+) => {
+  if (typeof window === "undefined") return;
+  const uniqueKeys = getUniqueAccountKeys(keys);
+  if (uniqueKeys.length === 0) return;
+
+  try {
+    const raw = localStorage.getItem("bv_user_accounts");
+    const accCache = raw ? JSON.parse(raw) : {};
+    const validPic =
+      state.profilePictureUrl && !state.profilePictureUrl.startsWith("blob:")
+        ? state.profilePictureUrl
+        : null;
+
+    const payload: AccountSnapshot = {
+      accountKey: uniqueKeys[0],
+      accountEmail: normalizeAccountKey(state.accountEmail),
+      authProvider: state.authProvider || null,
+      accountAliases: uniqueKeys,
+      userName: state.userName || "Commuter",
+      profilePictureUrl: validPic,
+      isCustomAvatar: Boolean(state.isCustomAvatar),
+      walletBalance: Number(state.walletBalance) || 0,
+      karmaPoints: Number(state.karmaPoints) || 0,
+      carbonSavedGrams: Number(state.carbonSavedGrams) || 0,
+      bookedRide: state.bookedRide || null,
+      rideHistory: Array.isArray(state.rideHistory) ? state.rideHistory : [],
+      activePass: state.activePass || null,
+      activePasses: Array.isArray(state.activePasses) ? state.activePasses : [],
+      activeTickets: Array.isArray(state.activeTickets) ? state.activeTickets : [],
+      ncmcCard: state.ncmcCard ? { ...state.ncmcCard } : { ...DEFAULT_NCMC_CARD },
+      isStudentVerified: Boolean(state.isStudentVerified),
+      studentDetails: state.studentDetails || null,
+      emergencyContacts:
+        Array.isArray(state.emergencyContacts) && state.emergencyContacts.length > 0
+          ? state.emergencyContacts
+          : DEFAULT_EMERGENCY_CONTACTS.map((c) => ({ ...c })),
+      chatMessages: Array.isArray(state.chatMessages) ? state.chatMessages : [],
+      chatSessions: Array.isArray(state.chatSessions) ? state.chatSessions : [],
+      activeChatId: state.activeChatId || null,
+      updatedAt: Date.now(),
+    };
+
+    for (const k of uniqueKeys) {
+      accCache[k] = payload;
+    }
+    localStorage.setItem("bv_user_accounts", JSON.stringify(accCache));
+  } catch (e) {
+    console.warn("Failed to save account snapshot:", e);
+  }
+};
+
+export const loadAccountSnapshot = (
+  keys: (string | null | undefined)[]
+): Partial<AccountSnapshot> | null => {
+  if (typeof window === "undefined") return null;
+  const uniqueKeys = getUniqueAccountKeys(keys);
+  if (uniqueKeys.length === 0) return null;
+
+  try {
+    const raw = localStorage.getItem("bv_user_accounts");
+    if (!raw) return null;
+    const accCache = JSON.parse(raw);
+    for (const k of uniqueKeys) {
+      if (accCache[k] && typeof accCache[k] === "object") {
+        return accCache[k];
+      }
+    }
+  } catch {}
+  return null;
+};
+
+export const loadSavedGoogleAccounts = (): Array<{
+  email: string;
+  userName: string;
+  avatarUrl: string | null;
+  updatedAt: number;
+}> => {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = localStorage.getItem("bv_user_accounts");
+    if (!raw) return [];
+    const accCache = JSON.parse(raw);
+    const byEmail = new Map<
+      string,
+      { email: string; userName: string; avatarUrl: string | null; updatedAt: number }
+    >();
+
+    for (const [rawKey, val] of Object.entries(accCache)) {
+      if (!val || typeof val !== "object" || rawKey === "last") continue;
+      const snap = val as Partial<AccountSnapshot>;
+      const candidateEmail =
+        normalizeAccountKey(snap.accountEmail) ||
+        (rawKey.includes("@") ? normalizeAccountKey(rawKey) : null);
+      if (!candidateEmail || !candidateEmail.includes("@")) continue;
+      if (snap.authProvider && snap.authProvider !== "google") continue;
+
+      const pic =
+        (typeof snap.profilePictureUrl === "string" &&
+        !snap.profilePictureUrl.startsWith("blob:")
+          ? snap.profilePictureUrl
+          : null) ||
+        loadCustomAvatar(candidateEmail);
+
+      const entry = {
+        email: candidateEmail,
+        userName:
+          snap.userName && snap.userName !== "Guest"
+            ? snap.userName
+            : candidateEmail.split("@")[0],
+        avatarUrl: pic,
+        updatedAt: typeof snap.updatedAt === "number" ? snap.updatedAt : 0,
+      };
+      const existing = byEmail.get(candidateEmail);
+      if (!existing || entry.updatedAt >= existing.updatedAt) {
+        byEmail.set(candidateEmail, entry);
+      }
+    }
+
+    return Array.from(byEmail.values()).sort((a, b) => b.updatedAt - a.updatedAt);
+  } catch {
+    return [];
+  }
+};
+
+let isSwitchingAccount = false;
+
 interface AppState {
+  accountKey: string | null;
+  accountEmail: string | null;
+  authProvider: AuthProviderType | null;
+  accountAliases: string[];
+  switchAccountSession: (payload: SwitchAccountPayload) => void;
+  resetAccountSession: (options?: { wipeCurrentAccount?: boolean }) => void;
   appLang: string;
   setAppLang: (lang: string) => void;
   userName: string;
@@ -334,6 +595,200 @@ interface AppState {
 export const useAppStore = create<AppState>()(
   persist(
     (set, get) => ({
+      accountKey: null,
+      accountEmail: null,
+      authProvider: null,
+      accountAliases: [],
+      switchAccountSession: (payload: SwitchAccountPayload) => {
+        const nextKey = normalizeAccountKey(payload.accountKey);
+        if (!nextKey) return;
+
+        isSwitchingAccount = true;
+        try {
+          const prevState = get();
+          const prevKey = normalizeAccountKey(prevState.accountKey);
+          const normalizedEmail = normalizeAccountKey(payload.email);
+          const targetAliases = getUniqueAccountKeys([
+            nextKey,
+            normalizedEmail,
+            ...(payload.aliases || []),
+          ]);
+          const isSameAccount = prevKey !== null && targetAliases.includes(prevKey);
+
+          if (!isSameAccount) {
+            if (prevKey) {
+              saveAccountSnapshot(
+                getUniqueAccountKeys([
+                  prevKey,
+                  prevState.accountEmail,
+                  ...(prevState.accountAliases || []),
+                ]),
+                prevState
+              );
+            } else if (
+              nextKey !== "guest" &&
+              (prevState.walletBalance > 0 ||
+                prevState.karmaPoints > 0 ||
+                (prevState.rideHistory?.length ?? 0) > 0 ||
+                (prevState.activePasses?.length ?? 0) > 0 ||
+                (prevState.activeTickets?.length ?? 0) > 0 ||
+                prevState.ncmcCard?.isLinked)
+            ) {
+              // Archive legacy un-scoped mobile state under "guest" so it never leaks into a signed-in Google account
+              saveAccountSnapshot(["guest"], {
+                ...prevState,
+                accountKey: "guest",
+                accountEmail: null,
+                authProvider: "guest",
+                accountAliases: ["guest"],
+                userName:
+                  prevState.userName && prevState.userName !== "Guest"
+                    ? prevState.userName
+                    : "Guest Commuter",
+              });
+            }
+
+            const baseDefaults = getFreshAccountDefaults();
+            const saved = loadAccountSnapshot(targetAliases);
+
+            // Reconcile durable ride history strictly for targetAliases
+            const isClearedForTarget = targetAliases.some((k) => isHistoryCleared(k));
+            let nextHistory: TransitTicketRecord[] = Array.isArray(saved?.rideHistory)
+              ? saved.rideHistory
+              : [];
+            if (isClearedForTarget) {
+              nextHistory = [];
+            } else if (nextHistory.length === 0) {
+              for (const k of targetAliases) {
+                const durable = loadDurableRideHistory(k);
+                if (durable && durable.length > 0) {
+                  nextHistory = durable;
+                  break;
+                }
+              }
+            }
+
+            // Reconcile avatar strictly for targetAliases (no cross-account "last" fallback)
+            let nextAvatar: string | null = null;
+            let nextIsCustom = false;
+            for (const k of targetAliases) {
+              const custom = loadCustomAvatar(k);
+              if (custom && !custom.startsWith("blob:")) {
+                nextAvatar = custom;
+                nextIsCustom = true;
+                break;
+              }
+            }
+            if (!nextAvatar && saved?.profilePictureUrl && !saved.profilePictureUrl.startsWith("blob:")) {
+              nextAvatar = saved.profilePictureUrl;
+              nextIsCustom = Boolean(saved.isCustomAvatar);
+            }
+            if (!nextAvatar && payload.avatarUrl && !payload.avatarUrl.startsWith("blob:")) {
+              nextAvatar = payload.avatarUrl;
+              nextIsCustom = false;
+            }
+            if (!nextAvatar && typeof window !== "undefined") {
+              try {
+                const avatarCache = JSON.parse(localStorage.getItem("bv_user_avatars") || "{}");
+                for (const k of targetAliases) {
+                  if (avatarCache[k] && !avatarCache[k].startsWith("blob:")) {
+                    nextAvatar = avatarCache[k];
+                    break;
+                  }
+                }
+              } catch {}
+            }
+
+            const nextUserName =
+              (saved?.userName && saved.userName !== "Guest" ? saved.userName : null) ||
+              payload.displayName ||
+              (normalizedEmail ? normalizedEmail.split("@")[0] : null) ||
+              (nextKey === "guest" ? "Guest Commuter" : "Commuter");
+
+            set({
+              ...baseDefaults,
+              ...(saved ? saved : {}),
+              accountKey: nextKey,
+              accountEmail: normalizedEmail || saved?.accountEmail || null,
+              authProvider: payload.provider || saved?.authProvider || null,
+              accountAliases: targetAliases,
+              userName: nextUserName,
+              profilePictureUrl: nextAvatar,
+              isCustomAvatar: nextIsCustom,
+              rideHistory: nextHistory,
+              ncmcCard: saved?.ncmcCard
+                ? { ...DEFAULT_NCMC_CARD, ...saved.ncmcCard }
+                : { ...DEFAULT_NCMC_CARD },
+              emergencyContacts:
+                Array.isArray(saved?.emergencyContacts) && saved.emergencyContacts.length > 0
+                  ? saved.emergencyContacts
+                  : DEFAULT_EMERGENCY_CONTACTS.map((c) => ({ ...c })),
+              isInitialized: true,
+            });
+          } else {
+            const mergedAliases = getUniqueAccountKeys([
+              ...(prevState.accountAliases || []),
+              ...targetAliases,
+            ]);
+            const updates: Partial<AppState> = {
+              accountKey: nextKey,
+              accountAliases: mergedAliases,
+              ...(normalizedEmail && !prevState.accountEmail
+                ? { accountEmail: normalizedEmail }
+                : {}),
+              ...(payload.provider && !prevState.authProvider
+                ? { authProvider: payload.provider }
+                : {}),
+            };
+            if (
+              payload.displayName &&
+              (!prevState.userName || prevState.userName === "Guest" || prevState.userName === "Commuter")
+            ) {
+              updates.userName = payload.displayName;
+            }
+            if (
+              payload.avatarUrl &&
+              !payload.avatarUrl.startsWith("blob:") &&
+              !prevState.isCustomAvatar &&
+              !prevState.profilePictureUrl
+            ) {
+              updates.profilePictureUrl = payload.avatarUrl;
+            }
+            set(updates);
+          }
+
+          saveAccountSnapshot(targetAliases, get());
+        } finally {
+          isSwitchingAccount = false;
+        }
+      },
+      resetAccountSession: (options?: { wipeCurrentAccount?: boolean }) => {
+        isSwitchingAccount = true;
+        try {
+          const prevState = get();
+          const prevKey = normalizeAccountKey(prevState.accountKey);
+          if (!options?.wipeCurrentAccount && prevKey) {
+            saveAccountSnapshot(
+              getUniqueAccountKeys([
+                prevKey,
+                prevState.accountEmail,
+                ...(prevState.accountAliases || []),
+              ]),
+              prevState
+            );
+          }
+          set({
+            ...getFreshAccountDefaults(),
+            accountKey: null,
+            accountEmail: null,
+            authProvider: null,
+            accountAliases: [],
+            isInitialized: true,
+          });
+        } finally {
+          isSwitchingAccount = false;
+        }
+      },
       userName: "Guest",
       setUserName: async (name: string) => {
         set({ userName: name });
@@ -416,7 +871,7 @@ export const useAppStore = create<AppState>()(
         };
 
         const updatedHistory = [historyRecord, ...(state.rideHistory || []).filter((r) => r.id !== historyRecord.id)];
-        persistDurableRideHistory(updatedHistory, state.userName);
+        persistDurableRideHistory(updatedHistory, state.accountKey || state.userName);
 
         return {
           activePass: pass,
@@ -438,7 +893,7 @@ export const useAppStore = create<AppState>()(
         const existingHistory = state.rideHistory || [];
         const newTicketIds = new Set(tickets.map((t) => t.id));
         const updatedHistory = [...tickets, ...existingHistory.filter((h) => !newTicketIds.has(h.id))];
-        persistDurableRideHistory(updatedHistory, state.userName);
+        persistDurableRideHistory(updatedHistory, state.accountKey || state.userName);
         return {
           activeTickets: [...tickets, ...existingTickets.filter((t) => !newTicketIds.has(t.id))],
           rideHistory: updatedHistory
@@ -446,7 +901,7 @@ export const useAppStore = create<AppState>()(
       }),
       markTicketValidated: (id: string) => set((state) => {
         const updatedHistory = (state.rideHistory || []).map((t) => t.id === id ? { ...t, status: "Validated" as const } : t);
-        persistDurableRideHistory(updatedHistory, state.userName);
+        persistDurableRideHistory(updatedHistory, state.accountKey || state.userName);
         return {
           activeTickets: (state.activeTickets || []).map((t) => t.id === id ? { ...t, status: "Validated" as const } : t),
           rideHistory: updatedHistory
@@ -616,7 +1071,7 @@ export const useAppStore = create<AppState>()(
               vehicleNo: ride.vehicleNo
             };
             const updatedHistory = [record, ...(state.rideHistory || []).filter((r) => r.id !== record.id)];
-            persistDurableRideHistory(updatedHistory, state.userName);
+            persistDurableRideHistory(updatedHistory, state.accountKey || state.userName);
             return { 
               bookedRide: ride, 
               rideHistory: updatedHistory
@@ -629,7 +1084,7 @@ export const useAppStore = create<AppState>()(
       addRideHistory: (item: TransitTicketRecord) => {
         set((state) => {
           const updated = [item, ...(state.rideHistory || []).filter((r) => r.id !== item.id)];
-          persistDurableRideHistory(updated, state.userName);
+          persistDurableRideHistory(updated, state.accountKey || state.userName);
           return { rideHistory: updated };
         });
       },
@@ -638,17 +1093,21 @@ export const useAppStore = create<AppState>()(
         set({ rideHistory: [] });
         if (typeof window !== "undefined") {
           try {
-            const currentName = get().userName;
-            const keysToClear = new Set<string>(["last", "Guest", "Guest Commuter"]);
-            if (currentName) keysToClear.add(currentName);
+            const state = get();
+            const keysToClear = new Set<string>(
+              getUniqueAccountKeys([
+                state.accountKey,
+                state.accountEmail,
+                ...(state.accountAliases || []),
+                state.accountKey === "guest" ? state.userName : null,
+              ])
+            );
 
             try {
               const { data: { user } } = await supabase.auth.getUser();
               if (user) {
                 if (user.id) keysToClear.add(user.id);
-                if (user.email) keysToClear.add(user.email);
-                if (user.user_metadata?.full_name) keysToClear.add(user.user_metadata.full_name);
-                if (user.user_metadata?.name) keysToClear.add(user.user_metadata.name);
+                if (user.email) keysToClear.add(user.email.toLowerCase());
               }
             } catch {}
 
@@ -660,11 +1119,15 @@ export const useAppStore = create<AppState>()(
       },
 
       setProfilePictureUrl: async (url: string | null, isCustom?: boolean) => {
-        const currentName = get().userName;
+        const stateSnapshot = get();
+        const primaryKey = stateSnapshot.accountKey || stateSnapshot.accountEmail || stateSnapshot.userName || "guest";
         const isCustomUpload = isCustom === true || (typeof url === 'string' && url.startsWith('data:image/'));
 
-        // If user already has a custom image, and an automatic/OAuth sync (isCustom === false) tries to pass a generic/google url, PRESERVE the custom image!
-        const existingCustom = loadCustomAvatar(currentName);
+        // If THIS account already has a custom image, and an automatic/OAuth sync (isCustom === false) tries to pass a generic/google url, PRESERVE this account's custom image!
+        const existingCustom =
+          loadCustomAvatar(stateSnapshot.accountKey) ||
+          loadCustomAvatar(stateSnapshot.accountEmail) ||
+          loadCustomAvatar(stateSnapshot.userName);
         if (isCustom === false && url !== null && existingCustom && !existingCustom.startsWith('blob:') && existingCustom !== url) {
           set({ profilePictureUrl: existingCustom, isCustomAvatar: true });
           return;
@@ -675,22 +1138,27 @@ export const useAppStore = create<AppState>()(
           isCustomAvatar: isCustomUpload ? true : (url === null ? false : get().isCustomAvatar)
         });
 
-        // Manage custom avatar persistent storage
+        // Manage custom avatar persistent storage strictly for THIS account
         if (isCustomUpload && url) {
-          persistCustomAvatar(url, currentName);
+          persistCustomAvatar(url, primaryKey);
+          if (stateSnapshot.accountEmail) persistCustomAvatar(url, stateSnapshot.accountEmail);
         } else if (url === null) {
-          persistCustomAvatar(null, currentName);
+          persistCustomAvatar(null, primaryKey);
+          if (stateSnapshot.accountEmail) persistCustomAvatar(null, stateSnapshot.accountEmail);
         }
 
-        // 1. Resilient local cache keyed by user/account/last (survives logout storage clears)
+        // 1. Resilient local cache keyed strictly by this user's account keys
         if (typeof window !== 'undefined') {
           try {
             const cache = JSON.parse(localStorage.getItem('bv_user_avatars') || '{}');
+            const normKey = normalizeAccountKey(primaryKey);
+            const normEmail = normalizeAccountKey(stateSnapshot.accountEmail);
             if (url && !url.startsWith("blob:")) {
-              cache['last'] = url;
-              if (currentName) cache[currentName] = url;
+              if (normKey) cache[normKey] = url;
+              if (normEmail) cache[normEmail] = url;
             } else if (url === null) {
-              if (currentName && currentName !== "Guest") delete cache[currentName];
+              if (normKey) delete cache[normKey];
+              if (normEmail) delete cache[normEmail];
             }
             localStorage.setItem('bv_user_avatars', JSON.stringify(cache));
           } catch (e) {
@@ -706,13 +1174,12 @@ export const useAppStore = create<AppState>()(
               try {
                 const cache = JSON.parse(localStorage.getItem('bv_user_avatars') || '{}');
                 cache[user.id] = url;
-                if (user.email) cache[user.email] = url;
-                cache['last'] = url;
+                if (user.email) cache[user.email.toLowerCase()] = url;
                 localStorage.setItem('bv_user_avatars', JSON.stringify(cache));
 
                 if (isCustomUpload) {
                   persistCustomAvatar(url, user.id);
-                  if (user.email) persistCustomAvatar(url, user.email);
+                  if (user.email) persistCustomAvatar(url, user.email.toLowerCase());
                 }
               } catch (e) {}
             }
@@ -806,40 +1273,74 @@ export const useAppStore = create<AppState>()(
       // 3. MASTER CLOUD FETCHER: Pulls real user data on session load or auto-creates profile
       fetchUserData: async () => {
         try {
-          // Stale blob URL cleanup (if user had an ephemeral blob URL from earlier sessions)
-          const currentPic = get().profilePictureUrl;
-          if (currentPic && currentPic.startsWith("blob:")) {
-            let recovered: string | null = null;
-            if (typeof window !== 'undefined') {
-              try {
-                const cache = JSON.parse(localStorage.getItem('bv_user_avatars') || '{}');
-                if (cache['last'] && !cache['last'].startsWith('blob:')) {
-                  recovered = cache['last'];
-                }
-              } catch (e) {}
-            }
-            set({ profilePictureUrl: recovered });
-          }
-
           const { data: { user } } = await supabase.auth.getUser();
-          
+
           if (user) {
+            const emailKey = normalizeAccountKey(user.email);
+            const phoneKey = normalizeAccountKey(user.phone);
+            const primaryKey = emailKey || normalizeAccountKey(user.id) || phoneKey || "commuter";
+            const aliases = getUniqueAccountKeys([primaryKey, emailKey, user.id, phoneKey]);
+            const rawProvider = user.app_metadata?.provider;
+            const provider: AuthProviderType =
+              rawProvider === "google"
+                ? "google"
+                : rawProvider === "phone"
+                  ? "phone"
+                  : "email";
+            const displayName =
+              user.user_metadata?.full_name ||
+              user.user_metadata?.name ||
+              (emailKey ? emailKey.split("@")[0] : "Commuter");
+
+            let oauthAvatar: string | null = null;
+            if (user.user_metadata?.avatar_url && !user.user_metadata.avatar_url.startsWith("blob:")) {
+              oauthAvatar = user.user_metadata.avatar_url;
+            } else if (user.user_metadata?.picture && !user.user_metadata.picture.startsWith("blob:")) {
+              oauthAvatar = user.user_metadata.picture;
+            } else if (Array.isArray((user as any).identities)) {
+              for (const identity of (user as any).identities) {
+                const idData = identity.identity_data;
+                if (idData?.avatar_url && typeof idData.avatar_url === "string" && !idData.avatar_url.startsWith("blob:")) {
+                  oauthAvatar = idData.avatar_url;
+                  break;
+                }
+                if (idData?.picture && typeof idData.picture === "string" && !idData.picture.startsWith("blob:")) {
+                  oauthAvatar = idData.picture;
+                  break;
+                }
+              }
+            }
+
+            // Ensure store is cleanly switched to THIS Supabase user before reading/merging any local fields
+            get().switchAccountSession({
+              accountKey: primaryKey,
+              email: emailKey,
+              displayName,
+              provider,
+              avatarUrl: oauthAvatar,
+              aliases,
+            });
+
             const { data, error } = await supabase
               .from('commuter_profiles')
               .select('*')
               .eq('id', user.id)
               .single();
 
-            // Determine avatar priority (custom user upload has HIGHEST priority!):
-            // 1. User's custom app avatar (from local bv_custom_avatars or user_metadata.custom_avatar_url)
-            // 2. commuter_profiles table (avatar_url)
-            // 3. user.user_metadata (OAuth or updateUser)
-            // 4. Supabase Auth identities (Google OAuth provider identity avatar)
-            // 5. Local persistent bv_user_avatars cache
-            const userKey = user.email || user.id || data?.full_name || get().userName;
-            const customAvatar = loadCustomAvatar(userKey) || 
-                                 (user.user_metadata?.custom_avatar_url && !user.user_metadata.custom_avatar_url.startsWith('blob:') ? user.user_metadata.custom_avatar_url : null) ||
-                                 (data?.avatar_url && data.avatar_url.startsWith('data:image/') ? data.avatar_url : null);
+            // Determine avatar priority strictly within THIS account's keys (custom upload > profile > OAuth)
+            let customAvatar: string | null = null;
+            for (const k of aliases) {
+              const found = loadCustomAvatar(k);
+              if (found && !found.startsWith("blob:")) {
+                customAvatar = found;
+                break;
+              }
+            }
+            if (!customAvatar && user.user_metadata?.custom_avatar_url && !user.user_metadata.custom_avatar_url.startsWith("blob:")) {
+              customAvatar = user.user_metadata.custom_avatar_url;
+            } else if (!customAvatar && data?.avatar_url && data.avatar_url.startsWith("data:image/")) {
+              customAvatar = data.avatar_url;
+            }
 
             let resolvedAvatar: string | null = null;
             let hasCustom = false;
@@ -847,80 +1348,68 @@ export const useAppStore = create<AppState>()(
             if (customAvatar && !customAvatar.startsWith('blob:')) {
               resolvedAvatar = customAvatar;
               hasCustom = true;
+              persistCustomAvatar(customAvatar, primaryKey);
               persistCustomAvatar(customAvatar, user.id);
-              if (user.email) persistCustomAvatar(customAvatar, user.email);
+              if (emailKey) persistCustomAvatar(customAvatar, emailKey);
             } else if (data?.avatar_url && !data.avatar_url.startsWith('blob:')) {
               resolvedAvatar = data.avatar_url;
-            } else if (user.user_metadata?.avatar_url && !user.user_metadata.avatar_url.startsWith('blob:')) {
-              resolvedAvatar = user.user_metadata.avatar_url;
-            } else if (user.user_metadata?.picture && !user.user_metadata.picture.startsWith('blob:')) {
-              resolvedAvatar = user.user_metadata.picture;
-            }
-
-            // Check Google provider identities in Supabase Auth
-            if (!resolvedAvatar && Array.isArray((user as any).identities)) {
-              for (const identity of (user as any).identities) {
-                const idData = identity.identity_data;
-                if (idData?.avatar_url && typeof idData.avatar_url === 'string' && !idData.avatar_url.startsWith('blob:')) {
-                  resolvedAvatar = idData.avatar_url;
-                  break;
-                }
-                if (idData?.picture && typeof idData.picture === 'string' && !idData.picture.startsWith('blob:')) {
-                  resolvedAvatar = idData.picture;
-                  break;
-                }
-              }
+            } else if (oauthAvatar) {
+              resolvedAvatar = oauthAvatar;
             }
 
             if (!resolvedAvatar && typeof window !== 'undefined') {
               try {
                 const cache = JSON.parse(localStorage.getItem('bv_user_avatars') || '{}');
-                const fromCache = cache[user.id] || (user.email ? cache[user.email] : null) || (data?.full_name ? cache[data.full_name] : null) || cache['last'] || null;
-                if (fromCache && !fromCache.startsWith('blob:')) {
-                  resolvedAvatar = fromCache;
+                for (const k of aliases) {
+                  if (cache[k] && !cache[k].startsWith('blob:')) {
+                    resolvedAvatar = cache[k];
+                    break;
+                  }
                 }
               } catch (e) {}
             }
 
-            // Fallback: If store already has a valid non-blob picture, keep it
             const existingPic = get().profilePictureUrl;
             if (!resolvedAvatar && existingPic && !existingPic.startsWith('blob:')) {
               resolvedAvatar = existingPic;
             }
 
-            // RESTORE RIDE HISTORY for this user (only if not explicitly cleared)
-            const isUserCleared = isHistoryCleared(userKey) || 
-                                  isHistoryCleared(user.id) || 
-                                  (user.email ? isHistoryCleared(user.email) : false);
+            // Restore ride history strictly for THIS account (never merging another account's history)
+            const isUserCleared = aliases.some((k) => isHistoryCleared(k));
             const currentHistory = get().rideHistory || [];
             let finalHistory: TransitTicketRecord[] = isUserCleared ? [] : currentHistory;
 
             if (!isUserCleared) {
-              const recoveredHistory = loadDurableRideHistory(userKey) || (user.id ? loadDurableRideHistory(user.id) : null);
-              if (recoveredHistory && recoveredHistory.length > 0) {
-                const currentIds = new Set(currentHistory.map((r) => r.id));
-                finalHistory = [
-                  ...currentHistory,
-                  ...recoveredHistory.filter((r) => !currentIds.has(r.id))
-                ];
+              for (const k of aliases) {
+                const recoveredHistory = loadDurableRideHistory(k);
+                if (recoveredHistory && recoveredHistory.length > 0) {
+                  const currentIds = new Set(finalHistory.map((r) => r.id));
+                  finalHistory = [
+                    ...finalHistory,
+                    ...recoveredHistory.filter((r) => !currentIds.has(r.id))
+                  ];
+                }
               }
             }
 
             if (data) {
               set({
-                userName: data.full_name || user.email?.split('@')[0] || "Commuter",
+                userName: data.full_name || displayName,
                 walletBalance: Number(data.wallet_balance) || 0,
                 karmaPoints: data.karma_points || 0,
                 carbonSavedGrams: data.carbon_saved_grams || 0,
+                ...(typeof data.is_student_verified === "boolean"
+                  ? { isStudentVerified: data.is_student_verified }
+                  : {}),
                 rideHistory: finalHistory,
                 isCustomAvatar: hasCustom,
                 ...(resolvedAvatar ? { profilePictureUrl: resolvedAvatar } : {}),
               });
             } else if (error && error.code === 'PGRST116') {
-              // Profile row doesn't exist yet for this auth user, create it automatically
+              // Profile row doesn't exist yet for this auth user, create it cleanly with Google/User defaults
               const newProfile: any = {
                 id: user.id,
-                full_name: user.email?.split('@')[0] || "Guest", 
+                full_name: displayName,
                 wallet_balance: 0,
                 karma_points: 0,
                 carbon_saved_grams: 0,
@@ -929,7 +1418,7 @@ export const useAppStore = create<AppState>()(
                 newProfile.avatar_url = resolvedAvatar;
               }
               await supabase.from('commuter_profiles').insert(newProfile);
-              
+
               set({
                 userName: newProfile.full_name,
                 walletBalance: 0,
@@ -941,65 +1430,80 @@ export const useAppStore = create<AppState>()(
               });
             }
 
-            // If we found an avatar, make sure it is cached locally under this user's ID
             if (resolvedAvatar && typeof window !== 'undefined') {
               try {
                 const cache = JSON.parse(localStorage.getItem('bv_user_avatars') || '{}');
-                cache[user.id] = resolvedAvatar;
-                if (user.email) cache[user.email] = resolvedAvatar;
-                cache['last'] = resolvedAvatar;
+                for (const k of aliases) {
+                  cache[k] = resolvedAvatar;
+                }
                 localStorage.setItem('bv_user_avatars', JSON.stringify(cache));
               } catch (e) {}
             }
+
+            saveAccountSnapshot(aliases, get());
           } else {
-            // Guest User: DO NOT wipe their locally earned karma points or wallet balance!
-            // Only set userName to Guest if it's not already set.
+            // No active Supabase auth user (local Google account picker, local Email/OTP, or Guest session)
             const currentState = get();
-            if (!currentState.userName || currentState.userName === "" || currentState.userName === "JENNY") {
-              set({ userName: "Guest" });
-            }
-            // Recover guest avatar if not currently set or if stale blob
-            const guestCustom = loadCustomAvatar("Guest") || loadCustomAvatar("last");
-            if (guestCustom && !guestCustom.startsWith('blob:')) {
-              set({ profilePictureUrl: guestCustom, isCustomAvatar: true });
-            } else if (!currentState.profilePictureUrl || currentState.profilePictureUrl.startsWith('blob:')) {
-              if (typeof window !== 'undefined') {
+            const activeKey = normalizeAccountKey(currentState.accountKey);
+            const lookupKeys = activeKey
+              ? getUniqueAccountKeys([activeKey, currentState.accountEmail, ...(currentState.accountAliases || [])])
+              : [];
+
+            // Stale blob URL cleanup strictly from THIS account's own keys
+            if (currentState.profilePictureUrl && currentState.profilePictureUrl.startsWith("blob:")) {
+              let recovered: string | null = null;
+              for (const k of lookupKeys) {
+                const custom = loadCustomAvatar(k);
+                if (custom && !custom.startsWith("blob:")) {
+                  recovered = custom;
+                  break;
+                }
+              }
+              if (!recovered && typeof window !== 'undefined' && lookupKeys.length > 0) {
                 try {
                   const cache = JSON.parse(localStorage.getItem('bv_user_avatars') || '{}');
-                  if (cache['last'] && !cache['last'].startsWith('blob:')) {
-                    set({ profilePictureUrl: cache['last'], isCustomAvatar: false });
+                  for (const k of lookupKeys) {
+                    if (cache[k] && !cache[k].startsWith("blob:")) {
+                      recovered = cache[k];
+                      break;
+                    }
                   }
                 } catch (e) {}
               }
+              set({ profilePictureUrl: recovered });
             }
-            // Recover ride history for guest/last session if available and not cleared
-            const isGuestCleared = isHistoryCleared("Guest") || isHistoryCleared("Guest Commuter") || isHistoryCleared("last");
-            if (!isGuestCleared) {
-              const recoveredGuestHistory = loadDurableRideHistory("Guest") || loadDurableRideHistory("last");
-              if (recoveredGuestHistory && recoveredGuestHistory.length > 0) {
-                const currentHistory = currentState.rideHistory || [];
-                const currentIds = new Set(currentHistory.map((r) => r.id));
-                const merged = [
-                  ...currentHistory,
-                  ...recoveredGuestHistory.filter((r) => !currentIds.has(r.id))
-                ];
-                set({ rideHistory: merged.length > 0 ? merged : recoveredGuestHistory });
+
+            if (!activeKey && (!currentState.userName || currentState.userName === "" || currentState.userName === "JENNY")) {
+              set({
+                accountKey: "guest",
+                authProvider: "guest",
+                accountAliases: ["guest"],
+                userName: "Guest",
+              });
+            }
+
+            if (lookupKeys.length > 0) {
+              const isCleared = lookupKeys.some((k) => isHistoryCleared(k));
+              if (isCleared && (currentState.rideHistory?.length ?? 0) > 0) {
+                set({ rideHistory: [] });
               }
-            } else {
-              set({ rideHistory: [] });
             }
           }
         } catch (error) {
           console.error("Supabase Fetch Error:", error);
         } finally {
-          set({ isInitialized: true }); 
+          set({ isInitialized: true });
         }
       }
     }),
     {
       name: 'bharat-vision-storage',
-      partialize: (state) => ({ 
-        chatMessages: state.chatMessages, 
+      partialize: (state) => ({
+        accountKey: state.accountKey,
+        accountEmail: state.accountEmail,
+        authProvider: state.authProvider,
+        accountAliases: state.accountAliases,
+        chatMessages: state.chatMessages,
         chatSessions: state.chatSessions,
         activeChatId: state.activeChatId,
         bookedRide: state.bookedRide,
@@ -1027,3 +1531,41 @@ export const useAppStore = create<AppState>()(
     }
   )
 );
+
+// Automatically persist every mutation under the currently signed-in accountKey
+// so switching between Google accounts or refreshing on mobile always loads THAT account's data.
+if (typeof window !== "undefined") {
+  useAppStore.subscribe((state, prevState) => {
+    if (isSwitchingAccount || !state.accountKey) return;
+    const changed =
+      state.userName !== prevState.userName ||
+      state.profilePictureUrl !== prevState.profilePictureUrl ||
+      state.isCustomAvatar !== prevState.isCustomAvatar ||
+      state.walletBalance !== prevState.walletBalance ||
+      state.karmaPoints !== prevState.karmaPoints ||
+      state.carbonSavedGrams !== prevState.carbonSavedGrams ||
+      state.bookedRide !== prevState.bookedRide ||
+      state.rideHistory !== prevState.rideHistory ||
+      state.activePass !== prevState.activePass ||
+      state.activePasses !== prevState.activePasses ||
+      state.activeTickets !== prevState.activeTickets ||
+      state.ncmcCard !== prevState.ncmcCard ||
+      state.isStudentVerified !== prevState.isStudentVerified ||
+      state.studentDetails !== prevState.studentDetails ||
+      state.emergencyContacts !== prevState.emergencyContacts ||
+      state.chatMessages !== prevState.chatMessages ||
+      state.chatSessions !== prevState.chatSessions ||
+      state.activeChatId !== prevState.activeChatId;
+
+    if (changed) {
+      saveAccountSnapshot(
+        getUniqueAccountKeys([
+          state.accountKey,
+          state.accountEmail,
+          ...(state.accountAliases || []),
+        ]),
+        state
+      );
+    }
+  });
+}
