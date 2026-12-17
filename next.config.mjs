@@ -8,7 +8,7 @@ const nextConfig = {
           {
             key: "Permissions-Policy",
             value:
-              "display-capture=(), picture-in-picture=(), screen-wake-lock=(), camera=(self), microphone=(self), geolocation=(self)",
+              "camera=(self), microphone=(self), geolocation=(self)",
           },
           {
             key: "X-Content-Type-Options",

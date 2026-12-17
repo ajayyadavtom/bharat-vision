@@ -2,14 +2,12 @@
 
 import { useState, useEffect } from "react";
 import QRCode from "react-qr-code";
-import { ShieldCheck, EyeOff, AlertOctagon, Wifi, WifiOff } from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
-import ProtectedContentShield from "@/components/ProtectedContentShield";
+import { ShieldCheck, Wifi, WifiOff } from "lucide-react";
+import { motion } from "framer-motion";
 
-export default function LiveQrTicket({ route = "500D", userId = "AJAY_M_001" }) {
+export default function LiveQrTicket({ route = "500D", userId = "COMMUTER_001" }) {
   const [timeLeft, setTimeLeft] = useState(30);
   const [secureHash, setSecureHash] = useState("");
-  const [isScreenSecure, setIsScreenSecure] = useState(true);
   
   // Dual Logic State
   const [networkMode, setNetworkMode] = useState<"online" | "offline">("online");
@@ -42,18 +40,7 @@ export default function LiveQrTicket({ route = "500D", userId = "AJAY_M_001" }) 
       (navigator as any).connection.addEventListener('change', checkNetworkStatus);
     }
 
-    // 1. The Anti-Fraud Visibility Listener
-    const handleVisibilityChange = () => {
-      if (document.hidden) {
-        setIsScreenSecure(false);
-      } else {
-        setIsScreenSecure(true);
-      }
-    };
-
-    document.addEventListener("visibilitychange", handleVisibilityChange);
-
-    // 2. The Cryptographic TOTP / Server Sync Logic
+    // Cryptographic TOTP / Server Sync Logic
     const interval = setInterval(() => {
       if (!document.hidden) {
         const currentUnixTime = Math.floor(Date.now() / 1000);
@@ -84,7 +71,6 @@ export default function LiveQrTicket({ route = "500D", userId = "AJAY_M_001" }) 
 
     return () => {
       clearInterval(interval);
-      document.removeEventListener("visibilitychange", handleVisibilityChange);
       window.removeEventListener("online", checkNetworkStatus);
       window.removeEventListener("offline", checkNetworkStatus);
       if ((navigator as any).connection) {
@@ -96,31 +82,8 @@ export default function LiveQrTicket({ route = "500D", userId = "AJAY_M_001" }) 
   if (!isClient) return null;
 
   return (
-    <ProtectedContentShield
-      label={`Route ${route} Ticket`}
-      watermarkId={userId}
-      strict
-      className="rounded-2xl"
-    >
     <div className="flex flex-col items-center relative p-2">
-      <AnimatePresence>
-        {!isScreenSecure && (
-          <motion.div 
-            initial={{ opacity: 0, backdropFilter: "blur(0px)" }}
-            animate={{ opacity: 1, backdropFilter: "blur(12px)" }}
-            exit={{ opacity: 0, backdropFilter: "blur(0px)" }}
-            className="absolute inset-0 z-50 flex flex-col items-center justify-center bg-surface-black/80 rounded-2xl border-2 border-alert-red overflow-hidden p-4 text-center"
-          >
-            <AlertOctagon size={40} className="text-alert-red mb-2 animate-pulse" />
-            <h3 className="text-slate-900 dark:text-white font-black uppercase tracking-widest text-sm mb-1">Security Lock</h3>
-            <p className="text-[10px] text-slate-600 dark:text-gray-300 font-medium">
-              Screen recording and backgrounding disabled for anti-fraud protection.
-            </p>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      <div className={`w-48 h-48 bg-white rounded-xl flex items-center justify-center mb-4 relative shadow-[0_0_20px_rgba(20,184,166,0.3)] p-3 transition-all ${!isScreenSecure ? 'opacity-10 scale-95' : 'opacity-100'}`}>
+      <div className="w-48 h-48 bg-white rounded-xl flex items-center justify-center mb-4 relative shadow-[0_0_20px_rgba(20,184,166,0.3)] p-3 transition-all">
         {secureHash ? (
           <QRCode 
             value={secureHash} 
@@ -155,10 +118,10 @@ export default function LiveQrTicket({ route = "500D", userId = "AJAY_M_001" }) 
       </div>
       
       <p className="text-brand-light text-[10px] font-mono mt-1 flex items-center gap-1 bg-brand-dark px-2 py-1 rounded border border-brand-base">
-        {isScreenSecure ? (
-          networkMode === "online" ? <><ShieldCheck size={12} className="text-green-400" /> Server Verified QR</> : <><ShieldCheck size={12} className="text-indigo-400" /> Local TOTP Active</>
+        {networkMode === "online" ? (
+          <><ShieldCheck size={12} className="text-green-400" /> Server Verified QR</>
         ) : (
-          <><EyeOff size={12} className="text-alert-red" /> <span className="text-alert-red">Feed Paused</span></>
+          <><ShieldCheck size={12} className="text-indigo-400" /> Local TOTP Active</>
         )}
       </p>
       
@@ -172,6 +135,5 @@ export default function LiveQrTicket({ route = "500D", userId = "AJAY_M_001" }) 
         </span>
       </div>
     </div>
-    </ProtectedContentShield>
   );
 }

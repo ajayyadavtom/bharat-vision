@@ -31,7 +31,6 @@ import UpiGateway from "@/components/UpiGateway";
 import { notify, confirmAction } from "@/components/AppFeedback";
 import NcmcCardModal from "@/components/NcmcCardModal";
 import NcmcTopUpModal from "@/components/NcmcTopUpModal";
-import ProtectedContentShield from "@/components/ProtectedContentShield";
 
 import { useAppStore, UserPass } from "@/lib/store";
 import { getCityData } from "@/lib/cityData";
@@ -224,7 +223,7 @@ export default function PassScreen() {
     };
   }, [userName, isOnline, mounted, deviceFingerprint, cityData]);
 
-  // Gyroscope tracking for Kinetic Hologram (Capture protection handled globally & by ProtectedContentShield)
+  // Gyroscope tracking for Kinetic Hologram
   useEffect(() => {
     const handleOrientation = (event: DeviceOrientationEvent) => {
       let x = event.gamma ? (event.gamma + 90) / 1.8 : 50;
@@ -427,12 +426,6 @@ export default function PassScreen() {
 
                 {/* Selected Active Pass Card */}
                 {currentDisplayPass.boundDeviceId === deviceFingerprint ? (
-                  <ProtectedContentShield
-                    label="Live Smart Pass"
-                    watermarkId={deviceFingerprint.split("-").pop() || "PASS"}
-                    strict
-                    className="rounded-3xl"
-                  >
                     <div
                       onMouseMove={handleMouseMove}
                       className="relative rounded-3xl overflow-hidden shadow-2xl border border-teal-500/30 dark:border-teal-500/40 bg-white dark:bg-slate-900 p-6 flex flex-col items-center justify-center"
@@ -481,7 +474,6 @@ export default function PassScreen() {
                         </div>
                       </div>
                     </div>
-                  </ProtectedContentShield>
                 ) : (
                   <div className="relative rounded-3xl overflow-hidden shadow-xl border border-rose-500/50 bg-rose-50 dark:bg-rose-950/30 p-6 flex flex-col items-center justify-center text-center">
                     <div className="bg-rose-100 dark:bg-rose-900/50 p-4 rounded-full mb-4 shadow-inner">
@@ -582,12 +574,6 @@ export default function PassScreen() {
           ) : (
             /* Linked Physical NCMC RuPay Card Visualizer (Dark credit card graphic) */
             <div className="flex flex-col gap-3">
-              <ProtectedContentShield
-                label="RuPay NCMC Card"
-                watermarkId={ncmcCard.cardNumber.slice(-4) || "NCMC"}
-                strict
-                className="rounded-3xl"
-              >
                 <motion.div
                   initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
@@ -672,7 +658,6 @@ export default function PassScreen() {
                   </div>
                 </div>
               </motion.div>
-              </ProtectedContentShield>
 
               {/* Physical Card Action Buttons */}
               <div className="grid grid-cols-3 gap-2">

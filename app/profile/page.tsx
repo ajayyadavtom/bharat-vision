@@ -12,7 +12,6 @@ import Link from "next/link";
 import { useTheme } from "next-themes";
 import { useAppStore } from "@/lib/store";
 import { getCityData } from "@/lib/cityData";
-import ProtectedContentShield from "@/components/ProtectedContentShield";
 import { notify } from "@/components/AppFeedback";
 
 export default function ProfileScreen() {
@@ -990,12 +989,6 @@ export default function ProfileScreen() {
                     <Sparkles size={14} /> 75% Student Concession Active on Passes
                   </div>
 
-                  <ProtectedContentShield
-                    label="Verified Student ID"
-                    watermarkId={studentDetails?.studentIdNumber || "STUDENT"}
-                    strict
-                    className="w-full rounded-2xl"
-                  >
                   <div className="w-full bg-slate-50 dark:bg-slate-800/80 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 text-left flex flex-col gap-3 shadow-xs">
                     <div className="border-b border-slate-200 dark:border-slate-700/60 pb-2">
                       <span className="text-[9px] text-slate-500 dark:text-slate-400 uppercase font-black tracking-wider block">
@@ -1037,7 +1030,6 @@ export default function ProfileScreen() {
                       </p>
                     </div>
                   </div>
-                  </ProtectedContentShield>
 
                   <div className="w-full flex gap-2 mt-5">
                     <button

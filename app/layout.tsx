@@ -38,7 +38,6 @@ export const metadata: Metadata = {
 import { ThemeProvider } from "../components/ThemeProvider";
 import AuthGuard from "../components/AuthGuard";
 import MobileScrollLock from "../components/MobileScrollLock";
-import ScreenPrivacyGuard from "../components/ScreenPrivacyGuard";
 import AppFeedbackHost from "../components/AppFeedback";
 
 export default function RootLayout({
@@ -60,7 +59,6 @@ export default function RootLayout({
           <AuthGuard>
             <PwaRegistry />
             <MobileScrollLock />
-            <ScreenPrivacyGuard />
             <main className="w-full mx-auto h-[100dvh] md:h-screen relative bg-white dark:bg-slate-900 md:bg-slate-50 md:dark:bg-slate-950 overflow-hidden flex flex-col">
               <DesktopNav />
               <div className="flex-1 w-full min-h-0 overflow-hidden relative">

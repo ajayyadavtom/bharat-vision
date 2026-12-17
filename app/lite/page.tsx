@@ -6,7 +6,6 @@ import { BatteryWarning, WifiOff, ShieldAlert, Zap, ArrowLeft } from "lucide-rea
 import Link from "next/link";
 
 import { useAppStore } from "@/lib/store";
-import ProtectedContentShield from "@/components/ProtectedContentShield";
 
 const emptySubscribe = () => () => {};
 
@@ -84,29 +83,27 @@ export default function UltraLiteModeScreen() {
       </div>
 
       {/* Static Offline QR Ticket */}
-      <ProtectedContentShield label="Offline Transit Pass" watermarkId="LITE-QR" strict>
-        <div className="bg-white text-black p-6 flex flex-col items-center justify-center border-4 border-slate-300">
-          <div className="flex items-center gap-2 mb-4 w-full justify-center border-b-2 border-black pb-2">
-            <Zap size={20} />
-            <h3 className="font-black text-lg uppercase tracking-widest">Offline Pass</h3>
-          </div>
-
-          <div className="bg-white p-2">
-            {qrPayload ? (
-              <QRCode value={qrPayload} size={200} level="L" fgColor="#000000" bgColor="#FFFFFF" />
-            ) : (
-              <div className="w-[200px] h-[200px] flex items-center justify-center bg-slate-200">
-                <span className="text-xs font-bold uppercase">Generating...</span>
-              </div>
-            )}
-          </div>
-
-          <div className="w-full mt-4 flex justify-between items-center text-xs font-bold uppercase">
-            <span>{!userName || userName.toLowerCase() === "guest" ? "Commuter" : userName}</span>
-            <span>{timeStr}</span>
-          </div>
+      <div className="bg-white text-black p-6 flex flex-col items-center justify-center border-4 border-slate-300">
+        <div className="flex items-center gap-2 mb-4 w-full justify-center border-b-2 border-black pb-2">
+          <Zap size={20} />
+          <h3 className="font-black text-lg uppercase tracking-widest">Offline Pass</h3>
         </div>
-      </ProtectedContentShield>
+
+        <div className="bg-white p-2">
+          {qrPayload ? (
+            <QRCode value={qrPayload} size={200} level="L" fgColor="#000000" bgColor="#FFFFFF" />
+          ) : (
+            <div className="w-[200px] h-[200px] flex items-center justify-center bg-slate-200">
+              <span className="text-xs font-bold uppercase">Generating...</span>
+            </div>
+          )}
+        </div>
+
+        <div className="w-full mt-4 flex justify-between items-center text-xs font-bold uppercase">
+          <span>{!userName || userName.toLowerCase() === "guest" ? "Commuter" : userName}</span>
+          <span>{timeStr}</span>
+        </div>
+      </div>
 
       {/* High-Contrast SOS Button */}
       <button
