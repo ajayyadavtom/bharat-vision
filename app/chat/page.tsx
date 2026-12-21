@@ -18,9 +18,11 @@ export default function ChatScreen() {
   const [isLoading, setIsLoading] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [isOnline, setIsOnline] = useState(true);
+  const [aiProvider, setAiProvider] = useState<"sarvam" | "gemini" | "offline" | "checking">("checking");
+  const [providerNotice, setProviderNotice] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Monitor network online/offline staterrr
+  // Monitor network online/offline status & LLM provider readiness
   useEffect(() => {
     let isMounted = true;
     const checkConnection = async () => {
@@ -28,13 +30,27 @@ export default function ChatScreen() {
         const res = await fetch("/api/chat", { method: "GET", cache: "no-store" });
         if (res.ok && isMounted) {
           setIsOnline(true);
+          try {
+            const probe = await res.json();
+            if (probe?.sarvamConfigured) {
+              setAiProvider("sarvam");
+              setProviderNotice(null);
+            } else if (probe?.geminiConfigured) {
+              setAiProvider("gemini");
+              setProviderNotice(null);
+            } else {
+              setAiProvider("offline");
+              setProviderNotice("SARVAM_API_KEY is not set on this server — running on the local GTFS Transit Engine.");
+            }
+          } catch {}
           return;
         }
-      } catch (e) {
+      } catch {
         // network probe failed
       }
       if (isMounted) {
         setIsOnline(typeof navigator !== "undefined" ? navigator.onLine : false);
+        setAiProvider("offline");
       }
     };
 
@@ -43,7 +59,10 @@ export default function ChatScreen() {
       setIsOnline(true);
       checkConnection();
     };
-    const handleOffline = () => setIsOnline(false);
+    const handleOffline = () => {
+      setIsOnline(false);
+      setAiProvider("offline");
+    };
 
     window.addEventListener("online", handleOnline);
     window.addEventListener("offline", handleOffline);
@@ -80,29 +99,32 @@ export default function ChatScreen() {
   ];
 
   const handleSendMessage = async (text: string, imageBase64?: string) => {
-    if (!text.trim() && !imageBase64) return;
+    if (isLoading || (!text.trim() && !imageBase64)) return;
 
-    const userMsg: ChatMessage = { id: Date.now(), text, sender: "user", image: imageBase64 };
+    const cleanText = text.trim();
+    const recentHistory = chatMessages
+      .filter((m) => m.text && m.text.trim().length > 0)
+      .slice(-6)
+      .map((m) => ({
+        role: m.sender === "user" ? "user" : "model",
+        parts: [{ text: m.text.trim() }]
+      }));
+
+    const userMsg: ChatMessage = { id: Date.now(), text: cleanText, sender: "user", image: imageBase64 };
     addChatMessage(userMsg);
     setInputText("");
     setIsLoading(true);
 
     try {
-      // Get the last 6 messages for context memory (excluding the one we just added since it's sent explicitly)
-      const recentHistory = chatMessages.slice(-6).map(m => ({
-        role: m.sender === 'user' ? 'user' : 'model',
-        parts: [{ text: m.text }]
-      }));
-
-      // Abort controller with 9-second timeout to prevent UI hanging
+      // 22s client timeout (> 15s Sarvam timeout) so cold serverless start + LLM inference completes cleanly
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 9000);
+      const timeoutId = setTimeout(() => controller.abort(), 22000);
 
       const response = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ 
-          message: text, 
+          message: cleanText, 
           imageBase64, 
           cityId: currentCity, 
           appLang,
@@ -123,12 +145,19 @@ export default function ChatScreen() {
       }
 
       setIsOnline(true);
+      if (data.provider === "sarvam" || data.provider === "gemini" || data.provider === "offline") {
+        setAiProvider(data.provider);
+      }
+      setProviderNotice(data.notice || null);
+
       const botMsg: ChatMessage = { id: Date.now() + 1, text: data.reply, sender: "bot" };
       addChatMessage(botMsg);
     } catch (error) {
       console.warn("Online API unavailable or offline, seamlessly using on-device transit engine:", error);
       setIsOnline(false);
-      const offlineReply = generateOfflineTransitReply(text || "Where am I?", appLang, currentCity, false);
+      setAiProvider("offline");
+      setProviderNotice("Chat API request failed or timed out — answered from on-device transit engine.");
+      const offlineReply = generateOfflineTransitReply(cleanText || "Where am I?", appLang, currentCity, false);
       const fallbackMsg: ChatMessage = { id: Date.now() + 1, text: offlineReply, sender: "bot" };
       addChatMessage(fallbackMsg);
     } finally {
@@ -230,7 +259,20 @@ export default function ChatScreen() {
               <p className="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold uppercase tracking-wider">Conversations</p>
             </div>
           </div>
-          <span className={`w-2.5 h-2.5 rounded-full ${isOnline ? "bg-emerald-500 animate-pulse" : "bg-amber-500"}`} title={isOnline ? "Online" : "Offline DB"} />
+          <span
+            className={`w-2.5 h-2.5 rounded-full ${
+              isOnline && aiProvider !== "offline"
+                ? "bg-emerald-500 animate-pulse"
+                : "bg-amber-500"
+            }`}
+            title={
+              aiProvider === "sarvam"
+                ? "Sarvam 105B Online"
+                : aiProvider === "gemini"
+                  ? "Gemini Flash Online"
+                  : "Offline GTFS Engine"
+            }
+          />
         </div>
 
         <div className="p-3 border-b border-slate-200 dark:border-slate-800">
@@ -272,7 +314,7 @@ export default function ChatScreen() {
       </aside>
 
       {/* Main Chat Panel */}
-      <div className="flex-1 flex flex-col bg-white dark:bg-slate-900 md:border md:border-slate-200 md:dark:border-slate-800 md:rounded-3xl md:shadow-sm overflow-hidden h-full relative">
+      <div className="flex-1 min-h-0 flex flex-col bg-white dark:bg-slate-900 md:border md:border-slate-200 md:dark:border-slate-800 md:rounded-3xl md:shadow-sm overflow-hidden h-full relative">
 
         {/* Mobile Drawer Overlay */}
         <AnimatePresence>
@@ -341,24 +383,48 @@ export default function ChatScreen() {
         </AnimatePresence>
 
         {/* Header */}
-        <div className="p-4 pt-6 md:pt-4 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 flex justify-between items-center z-10 shadow-xs">
+        <div className="p-4 pt-6 md:pt-4 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 flex justify-between items-center z-10 shadow-xs shrink-0">
           <div className="flex items-center gap-3">
             <div className="relative">
               <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-emerald-500/10 via-teal-500/10 to-slate-100 dark:from-emerald-950/40 dark:via-slate-800 dark:to-slate-900 border border-emerald-500/30 flex items-center justify-center p-2 shadow-xs">
                 <img src="/vanara-logo.png" alt="Vanara AI" className="w-full h-full object-contain dark:invert" />
               </div>
-              <span className={`absolute -bottom-0.5 -right-0.5 w-3 h-3 ${isOnline ? "bg-emerald-500 animate-pulse" : "bg-amber-500"} border-2 border-white dark:border-slate-900 rounded-full`} />
+              <span
+                className={`absolute -bottom-0.5 -right-0.5 w-3 h-3 ${
+                  isOnline && aiProvider !== "offline"
+                    ? "bg-emerald-500 animate-pulse"
+                    : "bg-amber-500"
+                } border-2 border-white dark:border-slate-900 rounded-full`}
+              />
             </div>
             <div className="flex flex-col">
               <div className="flex items-center gap-1.5">
                 <h1 className="text-base font-black tracking-tight text-slate-900 dark:text-white">Vanara AI</h1>
-                <span className={`px-1.5 py-0.5 text-[9px] font-bold ${isOnline ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20" : "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20"} rounded-full border uppercase tracking-wider`}>
-                  {isOnline ? "Assistant" : "Offline DB"}
+                <span
+                  className={`px-1.5 py-0.5 text-[9px] font-bold ${
+                    isOnline && aiProvider !== "offline"
+                      ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
+                      : "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20"
+                  } rounded-full border uppercase tracking-wider`}
+                >
+                  {aiProvider === "sarvam"
+                    ? "Sarvam AI"
+                    : aiProvider === "gemini"
+                      ? "Assistant"
+                      : aiProvider === "checking"
+                        ? "Connecting"
+                        : "Offline DB"}
                 </span>
               </div>
               <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 flex items-center gap-1">
-                <Sparkles size={10} className={isOnline ? "text-emerald-500" : "text-amber-500"} /> 
-                {isOnline ? "Transit Intelligence • Online" : "On-Device Transit Engine • Offline"}
+                <Sparkles size={10} className={isOnline && aiProvider !== "offline" ? "text-emerald-500" : "text-amber-500"} /> 
+                {aiProvider === "sarvam"
+                  ? "Sarvam 105B Transit AI • Online"
+                  : aiProvider === "gemini"
+                    ? "Transit Intelligence • Online"
+                    : aiProvider === "checking"
+                      ? "Checking AI service..."
+                      : "On-Device Transit Engine • Fallback"}
               </p>
             </div>
           </div>
@@ -367,8 +433,22 @@ export default function ChatScreen() {
           </button>
         </div>
 
+        {providerNotice && (
+          <div className="px-4 py-2 bg-amber-50 dark:bg-amber-950/40 border-b border-amber-200 dark:border-amber-800/40 flex items-center justify-between gap-2 text-[11px] text-amber-800 dark:text-amber-200 font-medium shrink-0">
+            <span className="truncate">{providerNotice}</span>
+            <button
+              type="button"
+              onClick={() => setProviderNotice(null)}
+              className="text-amber-600 dark:text-amber-300 hover:opacity-75 shrink-0 cursor-pointer"
+              aria-label="Dismiss AI notice"
+            >
+              <X size={14} />
+            </button>
+          </div>
+        )}
+
       {/* Chat Area */}
-      <div ref={scrollContainerRef} className="flex-1 overflow-y-auto no-scrollbar p-4 md:p-6 flex flex-col gap-4 scroll-smooth">
+      <div ref={scrollContainerRef} className="flex-1 min-h-0 overflow-y-auto no-scrollbar p-4 md:p-6 flex flex-col gap-4 scroll-smooth">
         {chatMessages.map((msg) => (
           <div
             key={msg.id}
@@ -435,7 +515,7 @@ export default function ChatScreen() {
       </div>
 
       {/* Bottom Area: Quick Prompts + Input (Normal Flow, No Overlap) */}
-      <div className="flex flex-col bg-slate-50 dark:bg-slate-950 pb-2 md:pb-4 shadow-[0_-10px_20px_rgba(0,0,0,0.03)] dark:shadow-[0_-10px_20px_rgba(0,0,0,0.2)] z-10">
+      <div className="flex flex-col bg-slate-50 dark:bg-slate-950 pb-2 md:pb-4 shadow-[0_-10px_20px_rgba(0,0,0,0.03)] dark:shadow-[0_-10px_20px_rgba(0,0,0,0.2)] z-10 shrink-0">
         
         {/* Quick Prompts */}
         <div className="flex overflow-x-auto no-scrollbar gap-2 px-4 py-3">
@@ -458,15 +538,19 @@ export default function ChatScreen() {
         <div className="px-4 pb-2">
           <div className="flex items-center gap-2">
             <button 
+              type="button"
               onClick={() => fileInputRef.current?.click()}
               disabled={isLoading}
+              aria-label="Upload surrounding photo"
               className="w-12 h-12 rounded-full flex items-center justify-center shrink-0 shadow-sm transition-all bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50"
             >
               <Camera size={20} />
             </button>
             <button 
+              type="button"
               onClick={toggleListening}
               disabled={isLoading}
+              aria-label="Voice input"
               className={`w-12 h-12 rounded-full flex items-center justify-center shrink-0 shadow-sm transition-all disabled:opacity-50 ${
                 isListening 
                   ? "bg-red-500 animate-pulse text-slate-900 dark:text-white" 
@@ -481,7 +565,11 @@ export default function ChatScreen() {
                 type="text"
                 value={inputText}
                 onChange={(e) => setInputText(e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && handleSendMessage(inputText)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !isLoading) {
+                    handleSendMessage(inputText);
+                  }
+                }}
                 placeholder="Message Vanara AI..."
                 className="flex-1 bg-transparent text-sm text-slate-900 dark:text-white outline-none placeholder-slate-400 py-3"
               />
@@ -489,8 +577,10 @@ export default function ChatScreen() {
                 <Loader2 size={18} className="text-emerald-500 animate-spin" />
               ) : (
                 <button 
+                  type="button"
                   onClick={() => handleSendMessage(inputText)}
-                  disabled={!inputText.trim()}
+                  disabled={!inputText.trim() || isLoading}
+                  aria-label="Send message"
                   className="text-emerald-500 disabled:text-slate-300 dark:disabled:text-slate-700 disabled:bg-transparent bg-emerald-50 dark:bg-emerald-900/30 p-1.5 rounded-full transition-colors shrink-0 ml-2"
                 >
                   <Send size={16} />
