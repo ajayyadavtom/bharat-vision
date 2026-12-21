@@ -11,18 +11,44 @@ function sanitizeEnvKey(raw?: string): string {
 }
 
 function resolveSarvamKey(): string {
-  return sanitizeEnvKey(
+  const direct = sanitizeEnvKey(
     process.env.SARVAM_API_KEY ||
+      process.env.sarvam_api_key ||
       process.env.SARVAM_API_SUBSCRIPTION_KEY ||
+      process.env.sarvam_api_subscription_key ||
       process.env.SARVAM_KEY ||
-      process.env.NEXT_PUBLIC_SARVAM_API_KEY
+      process.env.sarvam_key ||
+      process.env.NEXT_PUBLIC_SARVAM_API_KEY ||
+      process.env.next_public_sarvam_api_key
   );
+  if (direct) return direct;
+
+  // Fallback: handle any casing or accidentally placing a Sarvam `sk_...` key into GEMINI_API_KEY
+  for (const [envKey, envVal] of Object.entries(process.env)) {
+    if (!envVal) continue;
+    const lowerKey = envKey.toLowerCase();
+    const cleaned = sanitizeEnvKey(envVal);
+    if (!cleaned) continue;
+    if (lowerKey.includes("sarvam") && (lowerKey.includes("key") || lowerKey.includes("token"))) {
+      return cleaned;
+    }
+    if (lowerKey.includes("gemini") && cleaned.startsWith("sk_")) {
+      return cleaned;
+    }
+  }
+
+  return "";
 }
 
 function resolveGeminiKey(): string {
-  return sanitizeEnvKey(
-    process.env.GEMINI_API_KEY || process.env.GOOGLE_GENERATIVE_AI_API_KEY
+  const cleaned = sanitizeEnvKey(
+    process.env.GEMINI_API_KEY ||
+      process.env.gemini_api_key ||
+      process.env.GOOGLE_GENERATIVE_AI_API_KEY
   );
+  // Ignore Sarvam `sk_` tokens if someone repurposed GEMINI_API_KEY
+  if (cleaned.startsWith("sk_")) return "";
+  return cleaned;
 }
 
 interface MetroStationEntry {
